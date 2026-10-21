@@ -20,7 +20,7 @@
 
 | 子系统 | 正式结构图中的层/组件 | 当前可放置的指标 | 范围与来源 | 图中边界 |
 | --- | --- | --- | --- | --- |
-| Scheduler / CPU | 任务、可运行队列、调度器、逻辑 CPU | `cpu.running`, `cpu.blocked`, `load.*`; `cpu.context_switches_per_second`, `cpu.*` | 系统/每 CPU `/proc/stat`；系统 `/proc/loadavg` | 系统上下文切换和负载不能归到某个调度器队列；调度器内部队列没有直接指标。 |
+| Scheduler / CPU | 唤醒与 CPU 选择、每 CPU `rq`（deadline/RT/fair/idle 类）、调度域迁移、上下文切换、逻辑 CPU | `cpu.running`, `cpu.blocked`, `load.*`; `cpu.context_switches_per_second`, `cpu.*`; CPU `pressure.*` | 系统调度计数及每 CPU 时间 `/proc/stat`；系统 `/proc/loadavg`；可选系统 `/proc/pressure/cpu` | 全局可运行数、I/O 阻塞数、切换和负载不能归到某 CPU 队列；无各调度类深度、运行时间或迁移路径的直接指标。 |
 | Memory / VM | 地址空间、缺页、页缓存、回收/换页、物理内存 | `vm.faults_per_second`, `vm.major_faults_per_second`, `vm.swap_*`, `vm.page_*`; `memory.*`; `pressure.*` (`entity=memory`) | 系统 `/proc/vmstat` 和 `/proc/meminfo`、可选 `/proc/pressure/memory` | 全局页故障、缓存和回收不能归因到某个进程或内存区；无页缓存命中率。 |
 | VFS / Filesystem | 用户文件操作、VFS、页缓存、具体文件系统 | 旁侧系统汇总：`memory.cached_bytes`, `memory.dirty_bytes`, `memory.writeback_bytes` | 系统 `/proc/meminfo` | VFS、某一挂载点、某一种文件系统均无直接吞吐/时延；缓存指标是全局量，不能作为 VFS-to-Block 接口流量。 |
 | Block I/O | 块层、可选的虚拟块设备、驱动、块设备/分区 | `disk.read_*`, `disk.write_*`, `disk.in_flight`, `disk.io_time_ms_per_second`, `disk.weighted_io_time_ms_per_second`; `pressure.*` (`entity=io`) | 每个 `/proc/diskstats` 设备实体；可选系统 `/proc/pressure/io` | `/proc/diskstats` 提供每设备统计，不提供 VFS、文件系统、驱动、控制器之间的流量；不能随意相加分区与其父设备或叠层设备。 |
@@ -90,6 +90,17 @@ VFS / Filesystem 当前没有独占的直接测量字段。它可以画正式结
 | 4. 块设备抽象 | 文件系统提交 I/O、上层块层、可选 device-mapper/虚拟设备、下层块层 | 有实体时可显示该块设备的 `disk.*` | 映射后请求会重新进入下层块层；`diskstats` 实体名不构成父子关系图，不使用名称猜测拓扑。 |
 | 5. 设备侧 | 块驱动、控制器、物理或虚拟块设备、分区 | 对应实体 `disk.read_*`, `disk.write_*`, `disk.in_flight`, `disk.io_time_ms_per_second`, `disk.weighted_io_time_ms_per_second` | 数值归属于被统计的设备实体。`io_time` 是设备忙碌时间累计差分，可估算忙碌比例，但不是请求时延或 VFS 耗时。 |
 | 旁侧观测 | 系统 I/O 等待 | `pressure.some.avg10`, `pressure.full.avg10` (`entity=io`), `cpu.iowait`, `cpu.blocked` | 资源压力、CPU 状态和阻塞任务汇总；不表示某块设备导致的等待。 |
+
+存储结构还包括可选的 SCSI/NVMe target 服务端入口。它们属于图中的正式结构，但当前不产生可绑定的 ProcFace 性能指标：
+
+| 分支 | 结构展开 | 当前可观测值与边界 |
+| --- | --- | --- |
+| LIO / SCSI target | fabric 前端 → target core → `fileio` / `iblock` / `pscsi` / RAM 或 userspace backstore | 没有通用 per-target/LUN 命令数、吞吐或延迟；只在实际经过的后端块设备或网络接口显示对应设备/接口值，不能归因回 LIO。 |
+| `nvmet` / NVMe target | TCP/RDMA/FC/loop transport → target core → subsystem/namespace → 后端 | 没有通用 per-target/namespace 命令数、吞吐或延迟；后端块设备和网络接口的统计仍只属于各自 entity。 |
+
+`/proc/modules` 可见模块加载状态时，也不能证明 target 已配置或当前有 I/O。模块加载、target 配置和路径活动必须作为不同状态处理。
+
+文件系统清单是结构元数据，不是性能指标：`/proc/self/mountinfo` 描述 daemon 当前 mount namespace 可见的挂载实例；`/proc/filesystems` 描述内核已注册的文件系统类型。前者可用于识别当前挂载，后者不能证明类型已挂载。当前 catalog 没有对应的 VFS 吞吐或按挂载点 I/O 指标。
 
 特别注意：旧版 OpenSpec 曾把 `disk.read_bytes_per_second` / `disk.write_bytes_per_second` 绑定到 VFS-to-Block 连线，与指标范围冲突。现已将规范改为把这两个值放到**块设备节点**；VFS-to-Block 连线只画结构路径和“未直接观测”。前端实现仍需随后调整。
 

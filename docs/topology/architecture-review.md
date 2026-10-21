@@ -30,6 +30,25 @@
 
 指标落点：`memory.cached_bytes`、`memory.dirty_bytes`、`memory.writeback_bytes` 和 `vm.*` 放在系统级旁侧栏；每一个 `disk.*` 放在相应**块设备实体**上，可包含虚拟层和下层设备，但当前 ProcFace 无法可靠建立二者映射。`pressure.*` (`entity=io`) 也是系统资源压力，不属于某块设备。所有内部接口保持“未直接观测”。单 PID 的 `process.io.*` 只放在独立进程/Trace 视图，不进入存储子系统图。
 
+## SCSI / NVMe target 分支
+
+Linux Storage Stack 参考图左上角的 LIO 与右上角的 `nvmet` 是两种不同协议的存储 target 服务端路径，不属于普通应用访问本地文件时必经的层：
+
+```text
+remote SCSI initiator -> LIO fabric -> target core -> backstore
+                                      |-> fileio -> VFS/filesystem -> (optional block path)
+                                      |-> iblock -> block device
+                                      |-> pscsi -> SCSI device path
+                                      +-> RAM/userspace backstore
+local SCSI initiator ...> tcm_loop -----------^
+
+remote NVMe host -> nvmet transport -> nvmet core -> subsystem/namespace -> backend
+                       TCP/RDMA/FC                                      +-> block device
+local NVMe host ...> nvmet-loop --------------------^
+```
+
+两者都必须按配置作为可选入口绘制。LIO 需区分远端 fabric 前端、本机 `tcm_loop`、target core 与 `fileio`、`iblock`、`pscsi` 等后端；`nvmet` 需区分远端 transport、本机 `nvmet-loop`、target core 与 namespace 后端。procfs 不能提供通用的 target/LUN/namespace 命令数、字节数、延迟或队列深度。`/proc/diskstats` 只统计其块设备 entity，`/proc/net/dev` 只统计其网络接口 entity；二者不能反向归因到某个 LIO/nvmet target。`/proc/modules` 即使能看到模块名，也只能说明模块加载，不能证明 target 已配置或正在承载 I/O。
+
 ## 网络图的基准路径
 
 ```text
