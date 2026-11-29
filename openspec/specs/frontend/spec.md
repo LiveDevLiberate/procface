@@ -71,6 +71,11 @@ Grafana 等外部监控系统 SHOULD 通过 daemon 的 Prometheus `/metrics` 端
 
 
 
+
+### Requirement: 高密度 TUI 视觉与布局
+
+前端视觉、双主题色板、网格拼缝、子系统语义色相及紧凑排版规范 MUST 遵循 [frontend/visual-spec.md](./visual-spec.md)。
+
 ### Requirement: Schema compatibility
 
 前端 MUST 按 metrics 规格解析统一样本 schema，并根据 `status` 显示 unsupported、permission_denied、parse_error、exited、stale 和 discontinuity。前端不得把缺失值转换为零，也不得跨 discontinuity 或断链区间插值。
