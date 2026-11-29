@@ -434,6 +434,7 @@ a{color:var(--accent)}
   flex-direction:column;
   gap:2px;
   min-width:0;
+  position:relative;
 }
 .chart header{
   display:flex;
@@ -466,14 +467,22 @@ a{color:var(--accent)}
 }
 .chart button:hover{color:var(--text);background:var(--surface-hover)}
 .chart .chart-close:hover{color:var(--err);background:var(--badge-warn-bg)}
-.chart canvas{width:100%;height:76px;display:block}
-.chart-axis{
-  display:flex;
-  justify-content:space-between;
-  font-size:9px;
-  color:var(--text-mute);
-  line-height:1;
+.chart canvas{width:100%;height:102px;display:block;touch-action:pan-y;cursor:crosshair}
+.chart-tooltip{
+  position:absolute;
+  z-index:5;
+  pointer-events:none;
+  background:var(--surface-2);
+  border:1px solid var(--hairline-strong);
+  padding:3px 6px;
+  font-size:10px;
+  line-height:1.3;
+  color:var(--text);
+  white-space:nowrap;
+  display:none;
 }
+.chart-tooltip .tt-time{color:var(--text-mute);font-size:9.5px}
+.chart-tooltip .tt-val{font-weight:700}
 
 /* Process Table */
 .proc-panel{
@@ -869,6 +878,7 @@ $('language').onchange=()=>{
 applyLanguage();
 
 function switchTab(name){
+  for(const card of chartNodes.values())clearCardHover(card);
   for(const button of document.querySelectorAll('[data-tab]')){
     const active=button.dataset.tab===name;
     button.setAttribute('aria-selected',String(active));
@@ -1020,14 +1030,28 @@ function metricToken(metric){
   if(prefix==='interrupts'||prefix==='softirq'||prefix==='irq')return '--irq';
   return '--accent';
 }
-function themeColors(){
+let chartThemeCache=null,chartThemeDark=null;
+const chartColorSchemeMq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
+if(chartColorSchemeMq?.addEventListener)chartColorSchemeMq.addEventListener('change',()=>{chartThemeCache=null;queueRender();});
+function themeColors(force=false){
+  const dark=!!chartColorSchemeMq?.matches;
+  if(!force&&chartThemeCache&&chartThemeDark===dark)return chartThemeCache;
   const s=getComputedStyle(document.documentElement);
   const g=k=>s.getPropertyValue(k).trim();
-  return{
-    text:g('--text'),dim:g('--text-dim'),mute:g('--text-mute'),
-    hairline:g('--hairline'),gapFill:g('--gap-fill'),gapStripe:g('--gap-stripe'),
+  chartThemeDark=dark;
+  chartThemeCache={
+    dark,
+    surface:g('--surface'),text:g('--text'),dim:g('--text-dim'),mute:g('--text-mute'),
+    hairline:g('--hairline'),hairlineStrong:g('--hairline-strong'),
+    gapFill:g('--gap-fill'),gapStripe:g('--gap-stripe'),
+    warn:g('--warn'),err:g('--err'),
+    gridLine:dark?'rgba(230,237,243,0.09)':'rgba(15,23,42,0.08)',
+    axisLine:dark?'rgba(110,127,145,0.45)':'rgba(100,116,139,0.45)',
+    crosshair:dark?'rgba(148,163,184,0.55)':'rgba(71,85,105,0.55)',
+    fillAlpha:dark?0.16:0.14,
     cpu:g('--cpu'),load:g('--load'),mem:g('--mem'),disk:g('--disk'),net:g('--net'),irq:g('--irq'),accent:g('--accent')
   };
+  return chartThemeCache;
 }
 function metricColor(metric,pal){
   const tok=metricToken(metric);
@@ -1095,8 +1119,13 @@ function plotBatch(b){
       $('metric').add(new Option(s.metric+' · '+s.entity,key));
     }
     const list=points.get(key);
-    if(!list.some(p=>p.sequence===s.sequence)){
-      list.push({x:s.uptime_s,y:s.status==='ok'&&s.value!==null?Number(s.value):null,unit:s.unit,status:s.status,sequence:s.sequence});
+    const pt={x:s.uptime_s,y:s.status==='ok'&&s.value!==null?Number(s.value):null,unit:s.unit,status:s.status,sequence:s.sequence,ts:s.timestamp_unix};
+    const last=list.at(-1);
+    if(!last||(s.sequence>last.sequence&&s.uptime_s>=last.x)){
+      list.push(pt);
+      if(list.length>600)list.shift();
+    }else if(!list.some(p=>p.sequence===s.sequence)){
+      list.push(pt);
       list.sort((a,b)=>a.x-b.x||a.sequence-b.sequence);
       if(list.length>600)list.shift();
     }
@@ -1133,14 +1162,174 @@ async function ingest(b,id=generation){
 
 function gapCrosses(a,b){return gaps.some(g=>g.session===viewSession&&!g.recovered&&g.from_uptime<=b&&(g.to_uptime==null||g.to_uptime>=a));}
 
+const CHART_LOG_KNEE_S=10;
+const CHART_LOG_CANDIDATES=[5,10,15,20,30,45,60,120,180,300,600,900,1800,3600];
+const CHART_THRESHOLD_METRICS=new Set(['cpu.usage','memory.usage','memory.swap_usage']);
+function snapPx(v,ratio){return(Math.round(v*ratio)+0.5)/ratio;}
+function niceStepNum(raw){
+  if(!(raw>0)||!Number.isFinite(raw))return 1;
+  const exp=Math.floor(Math.log10(raw));
+  const pow=10**exp;
+  const frac=raw/pow;
+  let nice=10;
+  if(frac<=1)nice=1;
+  else if(frac<=2)nice=2;
+  else if(frac<=2.5)nice=2.5;
+  else if(frac<=5)nice=5;
+  return nice*pow;
+}
+function fmtTickPlain(v,step){
+  if(Math.abs(v)<1e-12)return '0';
+  const a=Math.abs(v);
+  if(a>=1000){
+    const div=a>=1e6?1e6:1e3,suf=a>=1e6?'M':'k';
+    const scaled=v/div;
+    return(Math.abs(scaled)>=10||Number.isInteger(scaled)?scaled.toFixed(0):scaled.toFixed(1))+suf;
+  }
+  const absStep=Math.abs(step||v);
+  const dec=absStep>=1?0:absStep>=0.1?1:2;
+  return Number(v.toFixed(dec)).toString();
+}
+function chartYScale(minRaw,maxRaw,unit,tickCount){
+  if((unit==='percent'||unit==='%')&&minRaw>=0&&maxRaw<=100){
+    const caps=[15,30,60,75,100];
+    const ymax=caps.find(c=>c>=Math.max(maxRaw,1))??100;
+    const ticks=ymax===100?[0,50,100]:[0,ymax/3,ymax*2/3,ymax];
+    return{ymin:0,ymax,ticks:ticks.map((v,i)=>({v,label:fmtTickPlain(v,ticks[1])+(i===ticks.length-1?'%':'')}))};
+  }
+  let scaleDiv=1,scaleSuffix='';
+  if(unit==='bytes'||unit==='bytes/second'){
+    const mag=Math.max(Math.abs(minRaw),Math.abs(maxRaw),1);
+    for(const [d,u]of [[1073741824,'G'],[1048576,'M'],[1024,'K'],[1,'B']])if(mag>=d){scaleDiv=d;scaleSuffix=u+(unit==='bytes/second'?'/s':'');break;}
+  }else if(unit&&unit!=='1'){
+    scaleSuffix=unit==='tasks'||unit==='threads'||unit==='seconds'||unit==='ms'?' '+unit:'';
+  }
+  const sMin=minRaw/scaleDiv,sMax=maxRaw/scaleDiv;
+  let span=sMax-sMin;
+  if(!(span>0))span=Math.max(1,Math.abs(sMax)*0.2);
+  let lo=sMin,hi=sMax;
+  if(lo===hi){lo-=span*0.5;hi+=span*0.5;}
+  const step=niceStepNum(span/Math.max(1,tickCount-1));
+  let yminS=Math.floor(lo/step)*step;
+  if(minRaw>=0&&yminS<0)yminS=0;
+  let ymaxS=Math.ceil(hi/step)*step;
+  if(ymaxS<=yminS)ymaxS=yminS+step*(tickCount-1);
+  const ticks=[];
+  const count=Math.max(2,Math.round((ymaxS-yminS)/step)+1);
+  const actualStep=(ymaxS-yminS)/(count-1);
+  for(let i=0;i<count;i++){
+    const sv=yminS+i*actualStep;
+    ticks.push({v:sv*scaleDiv,label:fmtTickPlain(sv,actualStep)+(i===count-1?scaleSuffix:'')});
+  }
+  return{ymin:yminS*scaleDiv,ymax:ymaxS*scaleDiv,ticks};
+}
+function fmtRelSec(sec){
+  if(sec<=0.05)return '0s';
+  if(sec<60)return '-'+(sec<5&&!Number.isInteger(sec)?sec.toFixed(1):Math.round(sec))+'s';
+  const m=sec/60;
+  return '-'+(Math.abs(m-Math.round(m))<0.05?Math.round(m):m.toFixed(1))+'m';
+}
+function buildLogXTicks(xspan,x0,x1,plotW,k){
+  const denom=Math.log1p(xspan/k);
+  const toX=t=>x1-(Math.log1p(Math.max(0,t)/k)/denom)*plotW;
+  const ticks=[{px:x1,label:'0s',align:'right'}];
+  let prevPx=x1;
+  for(const c of CHART_LOG_CANDIDATES){
+    if(c>=xspan*0.92||ticks.length>=4)break;
+    const px=toX(c);
+    if(prevPx-px>=46&&px-x0>=48){
+      ticks.push({px,label:fmtRelSec(c),align:'center'});
+      prevPx=px;
+    }
+  }
+  ticks.push({px:x0,label:fmtRelSec(xspan),align:'left'});
+  return ticks.reverse();
+}
+function downsampleMinMax(seg){
+  const buckets=[];
+  let curCol=null,first=null,minPt=null,maxPt=null,last=null;
+  const flush=()=>{
+    if(!first)return;
+    const picked=new Map();
+    picked.set(first[2],first);
+    picked.set(minPt[2],minPt);
+    picked.set(maxPt[2],maxPt);
+    picked.set(last[2],last);
+    const ordered=[...picked.values()].sort((a,b)=>a[2]-b[2]);
+    for(const pt of ordered)buckets.push(pt);
+  };
+  for(let i=0;i<seg.length;i++){
+    const pt=[seg[i][0],seg[i][1],i];
+    const col=Math.floor(pt[0]);
+    if(col!==curCol){
+      flush();
+      curCol=col;first=pt;minPt=pt;maxPt=pt;last=pt;
+    }else{
+      if(pt[1]<minPt[1])minPt=pt;
+      if(pt[1]>maxPt[1])maxPt=pt;
+      last=pt;
+    }
+  }
+  flush();
+  return buckets;
+}
+function nearestSampleByX(list,targetX){
+  let lo=0,hi=list.length-1;
+  while(lo<hi){
+    const mid=(lo+hi)>>1;
+    if(list[mid].x<targetX)lo=mid+1;
+    else hi=mid;
+  }
+  if(lo>0&&Math.abs(list[lo-1].x-targetX)<=Math.abs(list[lo].x-targetX))return lo-1;
+  return lo;
+}
+function fmtClockOrRel(pt,xmax){
+  const age=Math.max(0,xmax-pt.x);
+  const rel=fmtRelSec(age);
+  if(pt.ts!=null&&Number.isFinite(Number(pt.ts))){
+    const d=new Date(Number(pt.ts)*1000);
+    const pad=n=>String(n).padStart(2,'0');
+    return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+' · '+rel;
+  }
+  return pt.x.toFixed(1)+'s · '+rel;
+}
+function clearCardHover(card){
+  card._hoverSeq=null;
+  if(card._tooltip)card._tooltip.style.display='none';
+}
+function bindChartPointer(card,canvas,key){
+  const inspect=(clientX,clientY,isTouch)=>{
+    const plot=card._plot;
+    if(!plot||!plot.list.length)return;
+    const rect=canvas.getBoundingClientRect();
+    const px=clientX-rect.left,py=clientY-rect.top;
+    if(px<plot.x0||px>plot.x1||py<plot.y0||py>plot.y1){
+      if(!isTouch&&card._hoverSeq!=null){clearCardHover(card);draw(card,key,themeColors());}
+      return;
+    }
+    const u=Math.min(1,Math.max(0,(plot.x1-px)/plot.plotW));
+    const age=plot.k*Math.expm1(u*plot.logDenom);
+    const idx=nearestSampleByX(plot.list,plot.xmax-age);
+    const seq=plot.list[idx]?.sequence??null;
+    if(isTouch&&card._hoverSeq===seq){
+      clearCardHover(card);
+    }else{
+      card._hoverSeq=seq;
+    }
+    draw(card,key,themeColors());
+  };
+  canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')inspect(e.clientX,e.clientY,false);});
+  canvas.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'&&card._hoverSeq!=null){clearCardHover(card);draw(card,key,themeColors());}});
+  canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')inspect(e.clientX,e.clientY,true);});
+}
+
 function draw(card,key,pal){
   const canvas=card.querySelector('canvas');
   const minmaxEl=card.querySelector('.chart-minmax');
   const curEl=card.querySelector('.chart-cur');
-  const axisMinMax=card.querySelector('.axis-range');
-  const axisTime=card.querySelector('.axis-time');
+  const ttEl=card._tooltip;
   const ctx=canvas.getContext('2d');
-  const ratio=devicePixelRatio||1,w=Math.max(canvas.clientWidth,220),h=76;
+  const ratio=devicePixelRatio||1,w=Math.max(canvas.clientWidth,220),h=102;
   if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
     canvas.width=Math.round(w*ratio);
     canvas.height=Math.round(h*ratio);
@@ -1152,64 +1341,128 @@ function draw(card,key,pal){
   curEl.style.color=color;
   const list=points.get(key)||[];
   const values=list.filter(p=>p.y!==null&&Number.isFinite(p.y));
+  const padT=8,padR=8,padB=16,padL=44;
+  const x0=padL,y0=padT,x1=w-padR,y1=h-padB,plotW=Math.max(20,x1-x0),plotH=Math.max(20,y1-y0);
+  const pxLine=1/ratio;
+
   if(!values.length){
+    card._plot=null;
+    if(ttEl)ttEl.style.display='none';
     minmaxEl.textContent='—';
     curEl.textContent='—';
-    axisMinMax.textContent='—';
-    axisTime.textContent='—';
-    ctx.strokeStyle=pal.hairline;
-    ctx.beginPath();ctx.moveTo(0,h-2);ctx.lineTo(w,h-2);ctx.stroke();
-    ctx.font='10.5px monospace';
-    ctx.fillStyle=pal.mute;
-    ctx.fillText(language==='en'?'Waiting for valid samples':t('等待有效样本'),4,h/2+3);
+    const hasGap=list.length>0&&gaps.some(g=>g.session===viewSession&&!g.recovered);
+    if(hasGap){
+      const xmin=list[0].x,xmax=list.at(-1).x,xspan=Math.max(1,xmax-xmin),k=CHART_LOG_KNEE_S,logDenom=Math.log1p(xspan/k);
+      const x=v=>x1-(Math.log1p(Math.max(0,xmax-v)/k)/logDenom)*plotW;
+      for(const g of gaps){
+        if(g.session!==viewSession||g.recovered)continue;
+        const a=Math.max(xmin,g.from_uptime),b=Math.min(xmax,g.to_uptime??xmax);
+        if(b>=a){
+          const gx=Math.max(x0,x(a)),gx2=Math.min(x1,x(b)),gw=Math.max(3,gx2-gx);
+          ctx.fillStyle=pal.gapFill;ctx.fillRect(gx,y0,gw,plotH);
+        }
+      }
+    }
+    ctx.save();
+    ctx.strokeStyle=pal.hairlineStrong;
+    ctx.lineWidth=pxLine;
+    ctx.setLineDash([3,3]);
+    ctx.strokeRect(snapPx(x0,ratio),snapPx(y0,ratio),Math.max(1,plotW-pxLine),Math.max(1,plotH-pxLine));
+    ctx.restore();
+    ctx.font='10.5px ui-monospace,SFMono-Regular,Consolas,monospace';
+    ctx.fillStyle=hasGap?pal.err:pal.mute;
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText(hasGap?(language==='en'?'Discontinuity':'数据中断'):(language==='en'?'Waiting for valid samples':t('等待有效样本')),x0+plotW/2,y0+plotH/2);
     return;
   }
+
   const latest=values.at(-1),unit=latest.unit||'';
   const nums=values.map(p=>p.y);
   const minRaw=Math.min(...nums),maxRaw=Math.max(...nums);
   const xmax=list.at(-1).x,xmin=list[0].x,xspan=Math.max(1,xmax-xmin);
-  const ymin=Math.min(0,minRaw),ymax=Math.max(maxRaw,ymin+1e-6);
+  const k=CHART_LOG_KNEE_S,logDenom=Math.log1p(xspan/k);
+  const yTickTarget=plotH<72?3:4;
+  const {ymin,ymax,ticks:yTicks}=chartYScale(minRaw,maxRaw,unit,yTickTarget);
   const yspan=ymax-ymin||1;
-  const padT=3,padB=3,plotH=h-padT-padB;
-  const x=v=>((v-xmin)/xspan)*w;
-  const y=v=>h-padB-((v-ymin)/yspan)*plotH;
+  const x=v=>x1-(Math.log1p(Math.max(0,xmax-v)/k)/logDenom)*plotW;
+  const y=v=>y1-((v-ymin)/yspan)*plotH;
 
-  minmaxEl.textContent=formatVal(minRaw,'')+'–'+formatVal(maxRaw,unit);
+  const minFormatted=unit==='bytes/second'?compactBytes(minRaw):unit==='percent'?minRaw.toFixed(2):formatVal(minRaw,unit==='1'?'':unit);
+  minmaxEl.textContent=minFormatted+'–'+formatVal(maxRaw,unit);
   curEl.textContent=formatVal(latest.y,unit);
-  axisMinMax.textContent=(ymin===0?'0':formatVal(ymin,''))+' .. '+formatVal(ymax,unit);
-  axisTime.textContent=xmin.toFixed(1)+'s → '+xmax.toFixed(1)+'s';
+
+  card._plot={list,x0,y0,x1,y1,plotW,plotH,xmin,xmax,xspan,ymin,ymax,yspan,color,unit,k,logDenom};
 
   ctx.save();
-  ctx.strokeStyle=pal.hairline;
-  ctx.lineWidth=1;
-  ctx.setLineDash([2,3]);
-  ctx.beginPath();
-  ctx.moveTo(0,padT);ctx.lineTo(w,padT);
-  ctx.moveTo(0,padT+plotH/2);ctx.lineTo(w,padT+plotH/2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.beginPath();ctx.moveTo(0,h-padB);ctx.lineTo(w,h-padB);ctx.stroke();
+  ctx.font='9.5px ui-monospace,SFMono-Regular,Consolas,monospace';
+  ctx.textAlign='right';
+  ctx.textBaseline='middle';
+  for(let i=0;i<yTicks.length;i++){
+    const tk=yTicks[i],py=snapPx(y(tk.v),ratio);
+    ctx.fillStyle=pal.mute;
+    ctx.fillText(tk.label,x0-5,py);
+    if(i===0){
+      ctx.setLineDash([]);
+      ctx.strokeStyle=pal.axisLine;
+    }else{
+      ctx.setLineDash([2,3]);
+      ctx.strokeStyle=pal.gridLine;
+    }
+    ctx.lineWidth=pxLine;
+    ctx.beginPath();ctx.moveTo(x0,py);ctx.lineTo(x1,py);ctx.stroke();
+  }
+  ctx.restore();
+
+  if(CHART_THRESHOLD_METRICS.has(metric)&&ymax>=60){
+    for(const [tv,tc]of [[80,pal.warn],[95,pal.err]]){
+      if(tv>=ymin&&tv<=ymax){
+        const ty=snapPx(y(tv),ratio);
+        ctx.save();
+        ctx.globalAlpha=0.35;
+        ctx.strokeStyle=tc;
+        ctx.lineWidth=pxLine;
+        ctx.setLineDash([3,3]);
+        ctx.beginPath();ctx.moveTo(x0,ty);ctx.lineTo(x1,ty);ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  const xTicks=buildLogXTicks(xspan,x0,x1,plotW,k);
+  ctx.save();
+  ctx.font='9px ui-monospace,SFMono-Regular,Consolas,monospace';
+  ctx.fillStyle=pal.mute;
+  ctx.strokeStyle=pal.axisLine;
+  ctx.lineWidth=pxLine;
+  ctx.textBaseline='bottom';
+  const axisY=snapPx(y1,ratio);
+  for(const xt of xTicks){
+    const tx=snapPx(xt.px,ratio);
+    ctx.beginPath();ctx.moveTo(tx,axisY);ctx.lineTo(tx,axisY+3);ctx.stroke();
+    ctx.textAlign=xt.align;
+    ctx.fillText(xt.label,xt.px,h-2);
+  }
   ctx.restore();
 
   for(const g of gaps){
     if(g.session!==viewSession||g.recovered)continue;
     const a=Math.max(xmin,g.from_uptime),b=Math.min(xmax,g.to_uptime??xmax);
     if(b>=a){
-      const gx=x(a),gw=Math.max(3,x(b)-gx);
+      const gx=Math.max(x0,x(a)),gx2=Math.min(x1,x(b)),gw=Math.max(3,gx2-gx);
       ctx.fillStyle=pal.gapFill;
-      ctx.fillRect(gx,padT,gw,plotH);
+      ctx.fillRect(gx,y0,gw,plotH);
       ctx.save();
       ctx.strokeStyle=pal.gapStripe;
-      ctx.lineWidth=1;
+      ctx.lineWidth=pxLine;
       ctx.setLineDash([2,2]);
-      ctx.strokeRect(gx+0.5,padT+0.5,Math.max(1,gw-1),plotH-1);
+      ctx.strokeRect(snapPx(gx,ratio),snapPx(y0,ratio),Math.max(1,gw-pxLine),plotH-pxLine);
       ctx.restore();
     }
   }
 
   const segments=[];
-  let seg=[];
-  let prev=null;
+  let seg=[],prev=null;
   for(const p of list){
     if(p.y==null||!Number.isFinite(p.y)){
       if(seg.length){segments.push(seg);seg=[];}
@@ -1224,12 +1477,17 @@ function draw(card,key,pal){
   }
   if(seg.length)segments.push(seg);
 
-  const baseLine=y(ymin);
-  for(const s of segments){
+  const baseLine=y1;
+  const needDownsample=list.length>Math.floor(plotW*2);
+  for(const rawSeg of segments){
+    const s=needDownsample&&rawSeg.length>4?downsampleMinMax(rawSeg):rawSeg;
     if(s.length>=2){
       ctx.save();
-      ctx.globalAlpha=0.13;
-      ctx.fillStyle=color;
+      const grad=ctx.createLinearGradient(0,y0,0,y1);
+      grad.addColorStop(0,color);
+      grad.addColorStop(1,'transparent');
+      ctx.globalAlpha=pal.fillAlpha;
+      ctx.fillStyle=grad;
       ctx.beginPath();
       ctx.moveTo(s[0][0],baseLine);
       for(const pt of s)ctx.lineTo(pt[0],pt[1]);
@@ -1238,18 +1496,91 @@ function draw(card,key,pal){
       ctx.fill();
       ctx.restore();
 
+      ctx.save();
       ctx.strokeStyle=color;
-      ctx.lineWidth=1.5;
+      ctx.lineWidth=1.25;
+      ctx.lineJoin='round';
+      ctx.lineCap='round';
       ctx.beginPath();
       ctx.moveTo(s[0][0],s[0][1]);
       for(let i=1;i<s.length;i++)ctx.lineTo(s[i][0],s[i][1]);
       ctx.stroke();
+      ctx.restore();
     }else{
+      const pt=s[0];
+      if(values.length===1){
+        ctx.save();
+        ctx.strokeStyle=color;
+        ctx.globalAlpha=0.5;
+        ctx.lineWidth=pxLine;
+        ctx.setLineDash([3,3]);
+        const sy=snapPx(pt[1],ratio);
+        ctx.beginPath();ctx.moveTo(x0,sy);ctx.lineTo(x1,sy);ctx.stroke();
+        ctx.restore();
+      }
+      ctx.save();
       ctx.fillStyle=color;
+      ctx.strokeStyle=pal.surface;
+      ctx.lineWidth=1.5;
       ctx.beginPath();
-      ctx.arc(s[0][0],s[0][1],2,0,Math.PI*2);
+      ctx.arc(pt[0],pt[1],values.length===1?3:2.5,0,Math.PI*2);
       ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
+  }
+
+  if(values.length>1){
+    const lx=x(latest.x),ly=y(latest.y);
+    ctx.save();
+    ctx.fillStyle=color;
+    ctx.strokeStyle=pal.surface;
+    ctx.lineWidth=1.5;
+    ctx.beginPath();
+    ctx.arc(lx,ly,2.5,0,Math.PI*2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const hoverIdx=card._hoverSeq==null?-1:list.findIndex(p=>p.sequence===card._hoverSeq);
+  if(hoverIdx>=0){
+    const hp=list[hoverIdx];
+    const hx=x(hp.x),hxs=snapPx(hx,ratio);
+    ctx.save();
+    ctx.strokeStyle=pal.crosshair;
+    ctx.lineWidth=pxLine;
+    ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(hxs,y0);ctx.lineTo(hxs,y1);ctx.stroke();
+    if(hp.y!=null&&Number.isFinite(hp.y)){
+      const hy=y(hp.y),hys=snapPx(hy,ratio);
+      ctx.beginPath();ctx.moveTo(x0,hys);ctx.lineTo(x1,hys);ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle=color;
+      ctx.strokeStyle=pal.surface;
+      ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(hx,hy,3.5,0,Math.PI*2);ctx.fill();ctx.stroke();
+    }
+    ctx.restore();
+
+    if(ttEl){
+      const inGap=hp.y==null||!Number.isFinite(hp.y);
+      ttEl.querySelector('.tt-time').textContent=fmtClockOrRel(hp,xmax);
+      const valSpan=ttEl.querySelector('.tt-val');
+      valSpan.textContent=inGap?(language==='en'?'Discontinuity gap':'断链区间'):formatVal(hp.y,unit);
+      valSpan.style.color=inGap?pal.err:pal.text;
+      ttEl.style.display='block';
+      const canvasTop=canvas.offsetTop,canvasLeft=canvas.offsetLeft;
+      const ttW=ttEl.offsetWidth||96,ttH=ttEl.offsetHeight||32;
+      let left=canvasLeft+hx+10;
+      if(left+ttW>canvasLeft+x1)left=Math.max(canvasLeft+x0,canvasLeft+hx-10-ttW);
+      const topY=hp.y!=null&&Number.isFinite(hp.y)?y(hp.y)-ttH/2:y0+4;
+      const clampedTop=canvasTop+Math.max(y0,Math.min(y1-ttH,topY));
+      ttEl.style.left=Math.round(left)+'px';
+      ttEl.style.top=Math.round(clampedTop)+'px';
+    }
+  }else if(ttEl){
+    ttEl.style.display='none';
   }
 }
 
@@ -1280,19 +1611,19 @@ function render(){
       close.setAttribute('aria-label',language==='en'?'Remove chart':'移除图表');
       const canvas=element('canvas');
       canvas.setAttribute('aria-label',key+t(' 时间序列'));
-      const axis=element('div');
-      axis.className='chart-axis';
-      const axisRange=element('span','—');
-      axisRange.className='axis-range';
-      const axisTime=element('span','—');
-      axisTime.className='axis-time';
-      axis.append(axisRange,axisTime);
+      const tooltip=element('div');
+      tooltip.className='chart-tooltip';
+      const ttTime=element('div');ttTime.className='tt-time';
+      const ttVal=element('div');ttVal.className='tt-val';
+      tooltip.append(ttTime,ttVal);
+      card._tooltip=tooltip;
+      bindChartPointer(card,canvas,key);
       download.onclick=()=>canvas.toBlob(blob=>downloadBlob(blob,key.replace(/[^a-z0-9.-]/gi,'_')+'.png'));
       close.onclick=()=>{selected=selected.filter(k=>k!==key);queueRender();};
       ops.append(download,close);
       stats.append(minmax,cur,ops);
       header.append(name,stats);
-      card.append(header,canvas,axis);
+      card.append(header,canvas,tooltip);
       chartNodes.set(key,card);
       chartContainer(key).append(card);
     }
