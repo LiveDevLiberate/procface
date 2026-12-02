@@ -13,15 +13,16 @@
   --surface-2:#f8fafc;
   --surface-hover:#f1f5f9;
   --hairline:rgba(15,23,42,0.11);
-  --hairline-strong:rgba(15,23,42,0.22);
+  --hairline-strong:rgba(15,23,42,0.50);
   --text:#0f172a;
   --text-dim:#475569;
-  --text-mute:#64748b;
+  --text-mute:#526075;
   --ok:#15803d;
   --warn:#b45309;
-  --err:#dc2626;
-  --accent:#0284c7;
+  --err:#b91c1c;
+  --accent:#0369a1;
   --cpu:#0284c7;
+  --cpu-text:#0369a1;
   --load:#b45309;
   --mem:#0f766e;
   --disk:#6d28d9;
@@ -41,15 +42,16 @@
     --surface-2:#141924;
     --surface-hover:#181f2d;
     --hairline:rgba(255,255,255,0.08);
-    --hairline-strong:rgba(255,255,255,0.14);
+    --hairline-strong:rgba(255,255,255,0.38);
     --text:#e2e8f0;
     --text-dim:#94a3b8;
-    --text-mute:#64748b;
+    --text-mute:#7d8fa8;
     --ok:#22c55e;
     --warn:#f59e0b;
-    --err:#ef4444;
+    --err:#f87171;
     --accent:#38bdf8;
     --cpu:#38bdf8;
+    --cpu-text:#38bdf8;
     --load:#f59e0b;
     --mem:#2dd4bf;
     --disk:#a78bfa;
@@ -109,7 +111,14 @@ input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visi
 .btn-ghost::before{content:'[';color:var(--text-mute)}
 .btn-ghost::after{content:']';color:var(--text-mute)}
 .btn-ghost:hover:not(:disabled){background:var(--surface-hover);border-color:transparent;color:var(--text)}
-.btn-danger:hover:not(:disabled){color:var(--err);background:var(--badge-warn-bg)}
+.btn-danger:not(:disabled){color:var(--err)}
+.btn-danger:hover:not(:disabled),.btn-ghost.btn-danger:hover:not(:disabled){
+  color:var(--err);
+  background:var(--badge-warn-bg);
+  border-color:var(--err);
+}
+.btn-danger:hover:not(:disabled)::before,.btn-danger:hover:not(:disabled)::after{color:var(--err)}
+.btn-danger:focus-visible{outline-color:var(--err)}
 label{display:inline-flex;gap:4px;align-items:center;color:var(--text-dim);white-space:nowrap}
 label input[type=checkbox]{height:auto;width:auto;margin:0}
 a{color:var(--accent)}
@@ -117,7 +126,7 @@ a{color:var(--accent)}
 .warn{color:var(--warn);font-weight:600}
 .ok{color:var(--ok);font-weight:600}
 .err{color:var(--err);font-weight:600}
-.sep{color:var(--hairline-strong);user-select:none}
+.sep{color:var(--hairline);user-select:none}
 
 /* Top bar */
 .topbar{
@@ -466,7 +475,8 @@ a{color:var(--accent)}
   color:var(--text-mute);
 }
 .chart button:hover{color:var(--text);background:var(--surface-hover)}
-.chart .chart-close:hover{color:var(--err);background:var(--badge-warn-bg)}
+.chart .chart-close:hover{color:var(--err);background:var(--badge-warn-bg);box-shadow:inset 0 0 0 1px var(--err)}
+.chart .chart-close:focus-visible{outline-color:var(--err)}
 .chart canvas{width:100%;height:102px;display:block;touch-action:pan-y;cursor:crosshair}
 .chart-tooltip{
   position:absolute;
@@ -531,7 +541,7 @@ th:nth-child(5){width:11ch}
 th:nth-child(6){width:5ch}
 th:nth-child(7){width:7ch}
 th:nth-child(8){width:9ch}
-th:nth-child(9){width:13ch;text-align:right}
+th:nth-child(9){width:20ch;text-align:right}
 #processes td:nth-child(2){overflow:hidden;text-overflow:ellipsis;font-weight:500}
 #processes td:nth-child(1),#processes td:nth-child(7),#processes td:nth-child(8){color:var(--text-dim)}
 #processes td[data-st=R]{color:var(--ok);font-weight:700}
@@ -616,7 +626,7 @@ th:nth-child(9){width:13ch;text-align:right}
     <span id="uptimeState">uptime：—</span>
   </div>
   <div class="top-actions">
-    <button id="disconnect" class="btn-ghost" type="button" disabled data-i18n="disconnect">断开</button>
+    <button id="disconnect" class="btn-ghost btn-danger" type="button" disabled data-i18n="disconnect">断开</button>
     <label class="language"><span data-i18n="language">语言</span> <select id="language"><option value="zh-CN">中文</option><option value="en">English</option></select></label>
   </div>
 </header>
@@ -1049,7 +1059,7 @@ function themeColors(force=false){
     axisLine:dark?'rgba(110,127,145,0.45)':'rgba(100,116,139,0.45)',
     crosshair:dark?'rgba(148,163,184,0.55)':'rgba(71,85,105,0.55)',
     fillAlpha:dark?0.16:0.14,
-    cpu:g('--cpu'),load:g('--load'),mem:g('--mem'),disk:g('--disk'),net:g('--net'),irq:g('--irq'),accent:g('--accent')
+    cpu:g('--cpu'),cpuText:g('--cpu-text'),load:g('--load'),mem:g('--mem'),disk:g('--disk'),net:g('--net'),irq:g('--irq'),accent:g('--accent')
   };
   return chartThemeCache;
 }
@@ -1062,6 +1072,9 @@ function metricColor(metric,pal){
   if(tok==='--net')return pal.net;
   if(tok==='--irq')return pal.irq;
   return pal.accent;
+}
+function metricTextColor(metric,pal){
+  return metricToken(metric)==='--cpu'?(pal.cpuText||pal.accent):metricColor(metric,pal);
 }
 
 const chartGroups=new Map();
@@ -1338,7 +1351,7 @@ function draw(card,key,pal){
   ctx.clearRect(0,0,w,h);
   const metric=key.split('|')[0];
   const color=metricColor(metric,pal);
-  curEl.style.color=color;
+  curEl.style.color=metricTextColor(metric,pal);
   const list=points.get(key)||[];
   const values=list.filter(p=>p.y!==null&&Number.isFinite(p.y));
   const padT=8,padR=8,padB=16,padL=44;
