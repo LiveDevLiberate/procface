@@ -93,12 +93,25 @@
    - `#disconnect` 在禁用态保持 `opacity: .45` 弱化，连接建立启用后由 `.btn-danger:not(:disabled)` 以 `--err` 清晰标示危险性；hover 时 `#disconnect:hover`、`#clearHistory:hover` 同步呈现 `--err` 文本与括号、`--badge-warn-bg` 警示底色与 `1px solid var(--err)` 危险外框（Light `5.54:1` / Dark `5.82:1`）。
    - 图表卡片关闭按钮 `.chart .chart-close:hover` 通过 `box-shadow: inset 0 0 0 1px var(--err)` 呈现 `1px` 内嵌危险边线（不引发卡片标题栏 1px 高度抖动）。
 2. **键盘焦点（`:focus-visible`）**：
-   - 在双主题下先触发键盘交互（`Tab`），再对以下 11 类控件依次审计 `:focus-visible` 样式，并沿着全部祖先元素的 `overflowX / overflowY ∈ {hidden, auto, scroll, clip}` 客户区边界（`clientLeft/clientWidth/clientHeight`）实测裁切：
-     - `#disconnect`（`1px solid` `--err`：`#b91c1c` / `#f87171`，`outline-offset: -1px`，`clipped === false`）
-     - `#clearHistory`（`1px solid` `--err`，`outline-offset: -1px`，`clipped === false`）
-     - `.chart .chart-close`（`1px solid` `--err`，`outline-offset: -1px`，`clipped === false`）
-     - `#language`、`#label-overview`、`#connectionConfig summary`、`#address`、`#connect`、`.topology-card`、`.chart button`（均匹配 `:focus-visible`，`outline: 1px solid` `--accent`：`#0369a1` / `#38bdf8`，`outline-offset: -1px`，`clipped === false`）
-     - `.tbl-act`（将 `th:nth-child(9)` 由 `13ch` 扩至 `20ch` 后，在 `1280×820` 视口下 `.scroll` `scrollWidth === clientWidth === 1266`，`.scroll` 右边界为 `1273`，`.tbl-act` 在 `zh-CN` 为 `1196.13..1267`、在 `en`（`Select Trace`）为 `1180.97..1267`，双主题下均 `clipped === false`）。
+   - **更正说明**：上一版报告初稿（`9fd2610`）曾误判 11 类控件全部 `clipped === false`；经复核（`1280×820` 基准视口），当时 `th:nth-child(9){width:13ch}` 导致 `.tbl-act` 横向溢出 `.scroll` 客户区右边界 `1273`（`zh-CN` 约 `1206.64..1277.52`，差值 `-4.52px`；`en` 约 `1206.64..1292.67`，差值 `-19.67px`）。现已在 `web/procface-web.html:544` 将 `th:nth-child(9)` 扩至 `20ch`，并改用沿着全部祖先 `overflowX / overflowY ∈ {hidden, auto, scroll, clip}` 客户区边界（`clientLeft + clientWidth`）的真实裁切断言。
+   - **修复后双主题（Light / Dark）`1280×820` 实测数据**（11 类控件均满足 `focusVisible === true`、`outline: 1px solid`、`outline-offset: -1px`，`clipped === false`）：
+
+| 控件 / Selector | 轮廓颜色 (Light / Dark) | 元素横向 rect (`left..right`, px) | 约束边界 (`容器(right)`, px) | 右侧余量差值 (`right - elem.right`) | 判定 (`clipped`) |
+| --- | --- | --- | --- | --- | --- |
+| `#disconnect` | `#b91c1c` / `#f87171` | `1113.09..1156.00` | `viewport(1280)` | **+124.00 px** | ✅ `false` |
+| `#language` | `#0369a1` / `#38bdf8` | `1189.00..1267.00` | `viewport(1280)` | **+13.00 px** | ✅ `false` |
+| `#label-overview` | `#0369a1` / `#38bdf8` | `13.00..39.00` | `viewport(1280)` | **+1241.00 px** | ✅ `false` |
+| `#connectionConfig summary` | `#0369a1` / `#38bdf8` | `13.00..1267.00` | `viewport(1280)` | **+13.00 px** | ✅ `false` |
+| `#address` | `#0369a1` / `#38bdf8` | `55.67..225.67` | `viewport(1280)` | **+1054.33 px** | ✅ `false` |
+| `#connect` | `#0369a1` / `#38bdf8` | `443.91..477.91` | `viewport(1280)` | **+802.09 px** | ✅ `false` |
+| `#clearHistory` | `#b91c1c` / `#f87171` | `518.08..615.98` | `viewport(1280)` | **+664.02 px** | ✅ `false` |
+| `.topology-card` | `#0369a1` / `#38bdf8` | `7.00..217.16` | `viewport(1280)` | **+1062.84 px** | ✅ `false` |
+| `.chart button` | `#0369a1` / `#38bdf8` | `281.47..302.17` | `viewport(1280)` | **+977.83 px** | ✅ `false` |
+| `.chart .chart-close` | `#b91c1c` / `#f87171` | `304.17..313.75` | `viewport(1280)` | **+966.25 px** | ✅ `false` |
+| `.tbl-act` (`zh-CN`) | `#0369a1` / `#38bdf8` | `1196.13..1267.00` | `.scroll(1273.00)` | **+6.00 px** | ✅ `false` |
+| `.tbl-act` (`en`) | `#0369a1` / `#38bdf8` | `1180.97..1267.00` | `.scroll(1273.00)` | **+6.00 px** | ✅ `false` |
+
+> Light 与 Dark 模式下上述 11 类控件（含 `.tbl-act` 中/英文）`rect`、`.scroll` 右边界（`1273.00`、`scrollWidth === clientWidth === 1266`）与右侧余量差值（`+6.00 px`）完全一致，均无横向溢出或轮廓裁切。
 
 ---
 
