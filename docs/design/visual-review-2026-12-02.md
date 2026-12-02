@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | **M1. 文本与 hover 对比度** | 双主题所有实际正文、辅助文本、幽灵按钮、CPU 读数及 hover 状态文本/底色组合 **≥ 4.5:1**；优先分离曲线图形色与文本强调色 | - `web/procface-web.html:19-25`（Light `--text-mute: #526075`、`--err: #b91c1c`、`--accent: #0369a1`、`--cpu: #0284c7`、`--cpu-text: #0369a1`）<br>- `web/procface-web.html:48-54`（Dark `--text-mute: #7d8fa8`、`--err: #f87171`、`--cpu: #38bdf8`、`--cpu-text: #38bdf8`）<br>- `web/procface-web.html:1062,1076-1078,1354`（`themeColors().cpuText` 与 `metricTextColor()` 分离 CPU 曲线色与读数文本色） | ✅ **通过**<br>Light 最低 `4.78:1`（`td[data-st=R]` on `--zebra`）/ `4.80:1`（`.topology-status[data-status=warn]` on `--surface-2`）；Dark 最低 `5.00:1`（幽灵按钮 `[ ]` hover on `--surface-hover`）；其余均在 `5.33:1`–`17.85:1` 之间。`--cpu` 曲线保留 `#0284c7` / `#38bdf8` 既定色相 |
 | **M1. 交互边界对比度** | 输入框、下拉框、快捷键徽章、实框按钮及危险 hover 边框对比度 **≥ 3.0:1**；保留 `1px` 线宽与低对比度装饰性 `--hairline` 拼缝，并同步更新视觉规范 | - `web/procface-web.html:16`（Light `--hairline-strong: rgba(15,23,42,0.50)`）<br>- `web/procface-web.html:45`（Dark `--hairline-strong: rgba(255,255,255,0.38)`）<br>- `web/procface-web.html:129`（`.sep` 改用 `--hairline`，避免随 `--hairline-strong` 同步变深）<br>- `openspec/specs/frontend/visual-spec.md:19,29,32-37,68` | ✅ **通过**<br>Light 交互边框实测 `3.30:1`（on `--bg`）– `3.41:1`（on `--surface`），hover 边框 `5.42:1`–`5.54:1`；Dark 交互边框实测 `3.50:1`（on `--bg`）– `3.57:1`（on `--surface`），hover 边框 `5.82:1`–`7.70:1`。`1px` 网格/表格拼缝仍保持 `--hairline`（`0.11` / `0.08`） |
-| **M3. 危险操作态与键盘焦点** | 启用后的 `#disconnect`、`#clearHistory`、`.chart-close` 呈现明确危险警示与 hover 危险边框/底色；全站交互控件 `:focus-visible` 为可见直角轮廓且不被容器裁切 | - `web/procface-web.html:114-121`（`.btn-danger` 默认 `--err`，hover 增加 `--badge-warn-bg` + `border-color: var(--err)` + `[ ]` `--err`，`:focus-visible` 使用 `--err` 轮廓）<br>- `web/procface-web.html:478-479`（`.chart .chart-close:hover` 增加 `box-shadow: inset 0 0 0 1px var(--err)`，`:focus-visible` 使用 `--err` 轮廓）<br>- `web/procface-web.html:629`（`#disconnect` 补充 `btn-danger` 类） | ✅ **通过**<br>`#disconnect` / `#clearHistory` / `.chart-close` 常态与 hover 均具备 `--err` 文本、hover 危险底色与 `1px` 危险边界；11 类典型可聚焦控件全部触发 `outline: 1px solid`（`outline-offset: -1px`），`clipped === false` |
+| **M3. 危险操作态与键盘焦点** | 启用后的 `#disconnect`、`#clearHistory`、`.chart-close` 呈现明确危险警示与 hover 危险边框/底色；全站交互控件 `:focus-visible` 为可见直角轮廓且不被容器裁切 | - `web/procface-web.html:114-121`（`.btn-danger` 默认 `--err`，hover 增加 `--badge-warn-bg` + `border-color: var(--err)` + `[ ]` `--err`，`:focus-visible` 使用 `--err` 轮廓）<br>- `web/procface-web.html:478-479`（`.chart .chart-close:hover` 增加 `box-shadow: inset 0 0 0 1px var(--err)`，`:focus-visible` 使用 `--err` 轮廓）<br>- `web/procface-web.html:544`（`th:nth-child(9){width:20ch;text-align:right}`，修正进程表操作列在 `1280×820` 下向右溢出 `.scroll` 导致 `.tbl-act` 焦点右轮廓被裁切的问题）<br>- `web/procface-web.html:629`（`#disconnect` 补充 `btn-danger` 类） | ✅ **通过**<br>`#disconnect` / `#clearHistory` / `.chart-close` 常态与 hover 均具备 `--err` 文本、hover 危险底色与 `1px` 危险边界；11 类可聚焦控件（含进程表 `.tbl-act`）在 Light/Dark 与中英界面下均触发 `outline: 1px solid`（`outline-offset: -1px`），所有 `overflow` 祖先边界校验 `clipped === false` |
 
 ---
 
@@ -93,11 +93,12 @@
    - `#disconnect` 在禁用态保持 `opacity: .45` 弱化，连接建立启用后由 `.btn-danger:not(:disabled)` 以 `--err` 清晰标示危险性；hover 时 `#disconnect:hover`、`#clearHistory:hover` 同步呈现 `--err` 文本与括号、`--badge-warn-bg` 警示底色与 `1px solid var(--err)` 危险外框（Light `5.54:1` / Dark `5.82:1`）。
    - 图表卡片关闭按钮 `.chart .chart-close:hover` 通过 `box-shadow: inset 0 0 0 1px var(--err)` 呈现 `1px` 内嵌危险边线（不引发卡片标题栏 1px 高度抖动）。
 2. **键盘焦点（`:focus-visible`）**：
-   - 在双主题下先触发键盘交互（`Tab`），再对以下 11 类控件依次审计 `:focus-visible` 样式与祖先 `overflow: hidden` 裁切：
-     - `#disconnect`（`1px solid` `--err`：`#b91c1c` / `#f87171`，`outline-offset: -1px`，未裁切）
-     - `#clearHistory`（`1px solid` `--err`，`outline-offset: -1px`，未裁切）
-     - `.chart .chart-close`（`1px solid` `--err`，`outline-offset: -1px`，未裁切）
-     - `#language`、`#label-overview`、`#connectionConfig summary`、`#address`、`#connect`、`.topology-card`、`.chart button`、`.tbl-act`（均匹配 `:focus-visible`，`outline: 1px solid` `--accent`：`#0369a1` / `#38bdf8`，`outline-offset: -1px`，未裁切）。
+   - 在双主题下先触发键盘交互（`Tab`），再对以下 11 类控件依次审计 `:focus-visible` 样式，并沿着全部祖先元素的 `overflowX / overflowY ∈ {hidden, auto, scroll, clip}` 客户区边界（`clientLeft/clientWidth/clientHeight`）实测裁切：
+     - `#disconnect`（`1px solid` `--err`：`#b91c1c` / `#f87171`，`outline-offset: -1px`，`clipped === false`）
+     - `#clearHistory`（`1px solid` `--err`，`outline-offset: -1px`，`clipped === false`）
+     - `.chart .chart-close`（`1px solid` `--err`，`outline-offset: -1px`，`clipped === false`）
+     - `#language`、`#label-overview`、`#connectionConfig summary`、`#address`、`#connect`、`.topology-card`、`.chart button`（均匹配 `:focus-visible`，`outline: 1px solid` `--accent`：`#0369a1` / `#38bdf8`，`outline-offset: -1px`，`clipped === false`）
+     - `.tbl-act`（将 `th:nth-child(9)` 由 `13ch` 扩至 `20ch` 后，在 `1280×820` 视口下 `.scroll` `scrollWidth === clientWidth === 1266`，`.scroll` 右边界为 `1273`，`.tbl-act` 在 `zh-CN` 为 `1196.13..1267`、在 `en`（`Select Trace`）为 `1180.97..1267`，双主题下均 `clipped === false`）。
 
 ---
 
@@ -114,6 +115,12 @@
 | Light Focus + 危险 Hover | Dark Focus + 危险 Hover |
 | --- | --- |
 | ![Light 交互态](rework-v3-light-states-2026-12-02.png) | ![Dark 交互态](rework-v3-dark-states-2026-12-02.png) |
+
+### 5.3 进程表动作按钮 Focus 态（`.tbl-act:focus-visible` 在 `.scroll` 内未裁切）
+
+| Light 进程表 Focus | Dark 进程表 Focus |
+| --- | --- |
+| ![Light 进程表 Focus](rework-v3-light-process-2026-12-02.png) | ![Dark 进程表 Focus](rework-v3-dark-process-2026-12-02.png) |
 
 ---
 
@@ -152,10 +159,11 @@ const over = (fg, bg) => { const a = fg[3] ?? 1; return [fg[0]*a + bg[0]*(1-a), 
       const page = await browser.newPage({ viewport: { width: 1280, height: 820 }, colorScheme: scheme });
       await page.goto("http://127.0.0.1:" + srv.address().port);
       await page.waitForFunction(() => db !== null);
-      await page.evaluate(() => {
+      await page.evaluate(async () => {
         base = "http://192.0.2.10:9387"; session = "audit"; viewSession = base + "|" + session; connected = true;
         $("connectionConfig").open = true; $("disconnect").disabled = false;
         plotBatch({ group: "system", sequence: 1, samples: [{ session_id: session, sequence: 1, uptime_s: 1, timestamp_unix: 1764400001, metric: "cpu.usage", entity: "cpu", value: 25, unit: "percent", kind: "gauge", status: "ok" }] });
+        await ingest({ session_id: session, sequence: 2, uptime_s: 2, group: "process", complete: true, samples: [], processes: [{ identity: { pid: 101, starttime_ticks: 1 }, name: "procface", state: "R", rss_bytes: 18 * 1048576, threads: 4, uid: 1000, cpu_seconds: 12.4, cpu_percent: 4.8 }] });
         gaps.push({ id: "g1", session: viewSession, from_uptime: 1, to_uptime: 2, recovered: false });
         render(); $("version").textContent = "0.1.1";
       });
@@ -165,12 +173,27 @@ const over = (fg, bg) => { const a = fg[3] ?? 1; return [fg[0]*a + bg[0]*(1-a), 
         return { fg: cs.color, bd: cs.borderTopColor, ch: ch.reverse() };
       }, sel);
       const ratio = async sel => { const d = await read(sel); let bg = [255,255,255,1]; for (const c of d.ch) bg = over(parse(c), bg); return { txt: cr(over(parse(d.fg), bg), bg), bd: cr(over(parse(d.bd), bg), bg) }; };
+      const checkFocus = async sel => page.evaluate(s => {
+        const el = document.querySelector(s), cs = getComputedStyle(el), r = el.getBoundingClientRect();
+        for (let p = el.parentElement; p && p.nodeType === 1; p = p.parentElement) {
+          const pcs = getComputedStyle(p), pr = p.getBoundingClientRect();
+          if (["hidden","auto","scroll","clip"].includes(pcs.overflowX) && (r.left < pr.left + p.clientLeft - 0.01 || r.right > pr.left + p.clientLeft + p.clientWidth + 0.01)) return false;
+          if (["hidden","auto","scroll","clip"].includes(pcs.overflowY) && (r.top < pr.top + p.clientTop - 0.01 || r.bottom > pr.top + p.clientTop + p.clientHeight + 0.01)) return false;
+        }
+        return el.matches(":focus-visible") && cs.outlineStyle === "solid" && cs.outlineWidth === "1px";
+      }, sel);
       for (const s of ["#refreshHistory", ".chart-cur", ".chart-minmax", ".footbar", "#disconnect", "#clearHistory", "#gapState"]) assert((await ratio(s)).txt >= 4.5, `${scheme} ${s} text`);
       for (const s of ["#address", "#language", "#historySession", ".kbd", "#connect"]) assert((await ratio(s)).bd >= 3.0, `${scheme} ${s} border`);
       await page.locator("#clearHistory").hover();
       const ch = await ratio("#clearHistory"); assert(ch.txt >= 4.5 && ch.bd >= 3.0, `${scheme} clearHistory hover`);
       await page.keyboard.press("Tab"); await page.locator("#disconnect").focus();
-      assert(await page.locator("#disconnect").evaluate(e => e.matches(":focus-visible") && getComputedStyle(e).outlineStyle === "solid"));
+      assert(await checkFocus("#disconnect"), `${scheme} #disconnect focus`);
+      await page.locator("#label-process").click();
+      for (const lang of ["zh-CN", "en"]) {
+        await page.selectOption("#language", lang);
+        await page.keyboard.press("Tab"); await page.locator(".tbl-act").first().focus();
+        assert(await checkFocus(".tbl-act"), `${scheme} ${lang} .tbl-act focus clipped`);
+      }
       await page.close();
     }
     console.log("visual contrast & focus audit OK");
