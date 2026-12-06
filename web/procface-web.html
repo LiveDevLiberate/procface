@@ -133,8 +133,8 @@ a{color:var(--accent)}
 .state-error-text::before{content:'■ '}
 .state-empty{min-height:96px;border:1px dashed var(--hairline-strong);color:var(--text-dim);display:flex;align-items:center;justify-content:center;padding:8px;font-size:10.5px;text-align:center;grid-column:1/-1}
 #processes td.state-empty-cell{height:96px;border:1px dashed var(--hairline-strong);color:var(--text-dim);text-align:center;font-size:10.5px}
-[data-busy="true"]{opacity:.8;box-shadow:inset 0 2px 0 var(--accent)}
-span[data-busy="true"]{box-shadow:none;opacity:1}
+[data-busy="true"]{box-shadow:inset 0 2px 0 var(--accent)}
+span[data-busy="true"]{box-shadow:none}
 span[data-busy="true"]::after{content:'…'}
 .scroll-hint{margin:2px 0 0;color:var(--text-dim);font-size:10px;line-height:1.35;white-space:nowrap}
 .scroll-hint::before{content:'↔ '}
@@ -1813,7 +1813,7 @@ function showTrace(value){
   const pid=value.options?.pid;
   $('traceState').textContent=value.state+(pid?' · PID '+pid:'')+(value.identity?t(' · 启动标识 ')+value.identity.starttime_ticks:'')+(value.error?' · '+value.error:'');
   $('traceState').className=value.error?'state-error-text':['running','stopping'].includes(value.state)?'':'muted';
-  if(['running','stopping'].includes(value.state)&&!value.error)$('traceState').dataset.busy='true';else delete $('traceState').dataset.busy;
+  if(connected&&['running','stopping'].includes(value.state)&&!value.error)$('traceState').dataset.busy='true';else delete $('traceState').dataset.busy;
   $('startTrace').disabled=!connected||['running','stopping'].includes(value.state);
   $('stopTrace').disabled=!connected||!['running','stopping'].includes(value.state);
 }
@@ -1991,6 +1991,10 @@ async function connectionLoop(id){
     }
   }
 }
+let traceBusySeq=0;
+function traceBusy(){const bar=$('traceToolbar');bar.dataset.busy='true';return ++traceBusySeq;}
+function traceIdle(seq){if(seq===traceBusySeq)delete $('traceToolbar').dataset.busy;}
+function traceBusyReset(){traceBusySeq++;delete $('traceToolbar').dataset.busy;}
 function stopConnection(){
   clearTimeout(healthTimer);healthTimer=null;
   delete $('connectionConfig').dataset.busy;
@@ -1999,7 +2003,7 @@ function stopConnection(){
     pendingGap={id:base+'|'+session+'#gap#'+gapId(),session:base+'|'+session,from_sequence:lastSequence,to_sequence:null,from_uptime:lastUptime,to_uptime:null,start_wall:Date.now(),end_wall:null,recovered:false};
     gaps.push(pendingGap);save('gaps',pendingGap);queueRender();
   }
-  generation++;
+  generation++;traceBusyReset();
   controller?.abort();controller=null;connected=false;
   $('connection').textContent=t('connectionClosed');
   $('connection').dataset.state='off';
@@ -2028,17 +2032,15 @@ $('connectForm').onsubmit=e=>{
 };
 $('disconnect').onclick=stopConnection;
 $('startTrace').onclick=async()=>{
-  const active=generation,bar=$('traceToolbar');
-  bar.dataset.busy='true';
+  const active=generation,seq=traceBusy();
   try{
     const value=await(await api('/api/v1/trace',{method:'POST',body:JSON.stringify({pid:Number($('pid').value),interval:Number($('traceInterval').value),extended:true,threads:$('threads').checked,sensitive:$('sensitive').checked})})).json();
     requireConnection(active);showTrace(value);
   }catch(e){if(active===generation)message(e.message,true);}
-  finally{if(active===generation)delete bar.dataset.busy;}
+  finally{traceIdle(seq);}
 };
 $('stopTrace').onclick=async()=>{
-  const active=generation,bar=$('traceToolbar');
-  bar.dataset.busy='true';
+  const active=generation,seq=traceBusy();
   try{
     const result=await(await api('/api/v1/trace',{method:'DELETE'})).json();
     requireConnection(active);showTrace(result);
@@ -2049,7 +2051,7 @@ $('stopTrace').onclick=async()=>{
       requireConnection(active);showTrace(result);
     }
   }catch(e){if(active===generation)message(e.message,true);}
-  finally{if(active===generation)delete bar.dataset.busy;}
+  finally{traceIdle(seq);}
 };
 for(const id of ['search','sort','top'])$(id).oninput=queueRender;
 $('allCharts').onclick=()=>{selected=Array.from(points.keys());queueRender();};
