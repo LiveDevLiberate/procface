@@ -12,18 +12,20 @@
   --surface:#ffffff;
   --surface-2:#f8fafc;
   --surface-hover:#f1f5f9;
+  /* Token responsibilities: --control-border = interactive control boundary; --hairline* = decorative grid/seams; --state-* / --ok/--warn/--err = status. */
   --hairline:rgba(15,23,42,0.11);
-  --hairline-strong:rgba(15,23,42,0.50);
+  --hairline-strong:rgba(15,23,42,0.22);
+  --control-border:#64748b;
   --text:#0f172a;
   --text-dim:#475569;
   --text-mute:#526075;
   --ok:#15803d;
   --warn:#b45309;
   --err:#b91c1c;
-  --accent:#0369a1;
-  --cpu:#0284c7;
-  --cpu-text:#0369a1;
-  --load:#b45309;
+  --accent:#1766a6;
+  --cpu:#1766a6;
+  --cpu-text:#1766a6;
+  --load:#92400e;
   --mem:#0f766e;
   --disk:#6d28d9;
   --net:#15803d;
@@ -42,10 +44,11 @@
     --surface-2:#141924;
     --surface-hover:#181f2d;
     --hairline:rgba(255,255,255,0.08);
-    --hairline-strong:rgba(255,255,255,0.38);
+    --hairline-strong:rgba(255,255,255,0.14);
+    --control-border:#6e7f91;
     --text:#e2e8f0;
     --text-dim:#94a3b8;
-    --text-mute:#7d8fa8;
+    --text-mute:#94a3b8;
     --ok:#22c55e;
     --warn:#f59e0b;
     --err:#f87171;
@@ -53,10 +56,10 @@
     --cpu:#38bdf8;
     --cpu-text:#38bdf8;
     --load:#f59e0b;
-    --mem:#2dd4bf;
+    --mem:#14b8a6;
     --disk:#a78bfa;
-    --net:#4ade80;
-    --irq:#fb923c;
+    --net:#16a34a;
+    --irq:#ea580c;
     --gap-fill:rgba(239,68,68,0.14);
     --gap-stripe:rgba(239,68,68,0.38);
     --bar-track:rgba(255,255,255,0.07);
@@ -88,25 +91,25 @@ input,select,button{
   font:inherit;
   color:var(--text);
   background:var(--surface);
-  border:1px solid var(--hairline-strong);
-  padding:1px 5px;
-  height:18px;
-  line-height:14px;
+  border:1px solid var(--control-border);
+  padding:2px 6px;
+  height:24px;
+  line-height:18px;
 }
 input,select{background:var(--bg)}
 button{cursor:pointer}
 button:hover:not(:disabled){background:var(--surface-hover);border-color:var(--accent)}
-button:disabled{opacity:.45;cursor:default}
+button:disabled,input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
 input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visible{
-  outline:1px solid var(--accent);
-  outline-offset:-1px;
+  outline:2px solid var(--accent);
+  outline-offset:2px;
 }
 .btn-ghost{
   background:transparent;
   border-color:transparent;
   color:var(--accent);
-  padding:0 3px;
-  height:17px;
+  padding:0 4px;
+  height:24px;
 }
 .btn-ghost::before{content:'[';color:var(--text-mute)}
 .btn-ghost::after{content:']';color:var(--text-mute)}
@@ -123,9 +126,18 @@ label{display:inline-flex;gap:4px;align-items:center;color:var(--text-dim);white
 label input[type=checkbox]{height:auto;width:auto;margin:0}
 a{color:var(--accent)}
 .muted{color:var(--text-dim)}
-.warn{color:var(--warn);font-weight:600}
 .ok{color:var(--ok);font-weight:600}
-.err{color:var(--err);font-weight:600}
+.state-warn-text{color:var(--warn);font-weight:600}
+.state-warn-text::before{content:'▲ '}
+.state-error-text{color:var(--err);font-weight:600}
+.state-error-text::before{content:'■ '}
+.state-empty{min-height:96px;border:1px dashed var(--hairline-strong);color:var(--text-dim);display:flex;align-items:center;justify-content:center;padding:8px;font-size:10.5px;text-align:center;grid-column:1/-1}
+#processes td.state-empty-cell{height:96px;border:1px dashed var(--hairline-strong);color:var(--text-dim);text-align:center;font-size:10.5px}
+[data-busy="true"]{opacity:.8;box-shadow:inset 0 2px 0 var(--accent)}
+span[data-busy="true"]{box-shadow:none;opacity:1}
+span[data-busy="true"]::after{content:'…'}
+.scroll-hint{margin:2px 0 0;color:var(--text-dim);font-size:10px;line-height:1.35;white-space:nowrap}
+.scroll-hint::before{content:'↔ '}
 .sep{color:var(--hairline);user-select:none}
 
 /* Top bar */
@@ -175,8 +187,8 @@ a{color:var(--accent)}
   background:transparent;
   border:0;
   border-bottom:2px solid transparent;
-  padding:2px 2px 1px;
-  height:21px;
+  padding:3px 2px 1px;
+  height:24px;
   color:var(--text-dim);
   font-weight:500;
 }
@@ -210,6 +222,8 @@ a{color:var(--accent)}
   color:var(--text-dim);
   list-style-position:inside;
   user-select:none;
+  min-height:24px;
+  line-height:24px;
 }
 .strip-details summary:hover{color:var(--text)}
 .strip-details[open] summary{margin-bottom:3px}
@@ -233,17 +247,21 @@ a{color:var(--accent)}
   min-height:22px;
   margin:0;
 }
-#historyState{margin-left:auto;font-size:10px}
+#historyState{margin-left:auto}
 #message{
   background:var(--surface-2);
   border:1px solid var(--hairline);
   padding:3px 6px;
   white-space:pre-wrap;
   overflow-wrap:anywhere;
-  font-size:10.5px;
+  font-size:11px;
+  line-height:1.35;
 }
 #message:empty{display:none}
-#message.warn{border-color:var(--err);color:var(--err);background:var(--badge-warn-bg)}
+#message.state-warn{border-color:var(--warn);color:var(--warn);background:var(--surface-2)}
+#message.state-warn::before{content:'▲ '}
+#message.state-error{border-color:var(--err);color:var(--err);background:var(--badge-warn-bg)}
+#message.state-error::before{content:'■ '}
 
 /* Section Titles */
 .section-bar{
@@ -284,8 +302,8 @@ a{color:var(--accent)}
   display:grid;
   grid-template-columns:repeat(6,minmax(0,1fr));
   gap:1px;
-  background:var(--hairline);
-  border:1px solid var(--hairline);
+  background:var(--control-border);
+  border:1px solid var(--control-border);
 }
 @media (max-width:1080px){.topology-overview{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.topology-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -301,8 +319,10 @@ a{color:var(--accent)}
   gap:2px;
   text-align:left;
   width:100%;
+  position:relative;
 }
 .topology-card:hover:not(:disabled){background:var(--surface-hover);border-color:transparent}
+.topology-card:focus-visible{z-index:1}
 .topology-card[data-status=warn]{
   background:var(--surface-2);
   box-shadow:inset 0 0 0 1px var(--warn);
@@ -372,7 +392,7 @@ a{color:var(--accent)}
 .topology-node rect{fill:var(--surface-2);stroke:var(--accent);stroke-width:1.5}
 .topology-node[data-status=ok] rect{stroke:var(--ok)}
 .topology-node[data-status=warn] rect{stroke:var(--warn)}
-.topology-node[data-status=off] rect{stroke:var(--hairline-strong);stroke-dasharray:4 3}
+.topology-node[data-status=off] rect{stroke:var(--text-mute);stroke-dasharray:4 3}
 .topology-node:hover rect,.topology-node:focus-visible rect{stroke:var(--accent);stroke-width:2.5;fill:var(--surface-hover)}
 .topology-node text{fill:var(--text);font-size:12px;font-weight:700}
 .topology-node .topology-row{font-size:11px;font-weight:400;fill:var(--text-dim)}
@@ -478,12 +498,13 @@ a{color:var(--accent)}
 .chart .chart-close:hover{color:var(--err);background:var(--badge-warn-bg);box-shadow:inset 0 0 0 1px var(--err)}
 .chart .chart-close:focus-visible{outline-color:var(--err)}
 .chart canvas{width:100%;height:102px;display:block;touch-action:pan-y;cursor:crosshair}
+@media (max-width:640px){.chart canvas{height:120px}}
 .chart-tooltip{
   position:absolute;
   z-index:5;
   pointer-events:none;
   background:var(--surface-2);
-  border:1px solid var(--hairline-strong);
+  border:1px solid var(--control-border);
   padding:3px 6px;
   font-size:10px;
   line-height:1.3;
@@ -506,7 +527,8 @@ a{color:var(--accent)}
   border:0;
   border-bottom:1px solid var(--hairline);
 }
-#processState{margin-left:auto;font-size:10px}
+#processState{margin-left:auto}
+#traceState,#processState,#historyState{font-size:11px;line-height:1.35}
 .scroll{max-height:calc(100vh - 170px);min-height:240px;overflow:auto}
 table{width:100%;min-width:740px;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
 thead th{
@@ -531,6 +553,9 @@ thead th{
 }
 #processes tr:nth-child(even) td{background:var(--zebra)}
 #processes tr:hover td{background:var(--surface-hover)}
+#processes tr.state-empty-row td{background:transparent}
+#processes tr:first-child:not(.state-empty-row) td{padding-top:5px}
+#processes tr:last-child:not(.state-empty-row) td{padding-bottom:5px}
 #processes td:nth-child(1),#processes td:nth-child(4),#processes td:nth-child(5),#processes td:nth-child(6),#processes td:nth-child(7),#processes td:nth-child(8),
 th:nth-child(1),th:nth-child(4),th:nth-child(5),th:nth-child(6),th:nth-child(7),th:nth-child(8){text-align:right}
 th:nth-child(1){width:7ch}
@@ -602,14 +627,17 @@ th:nth-child(9){width:20ch;text-align:right}
   min-height:16px;
   padding:0 2px;
   font-size:10px;
-  color:var(--text-mute);
+  color:var(--text-dim);
 }
 .kbd{
   background:var(--surface);
-  border:1px solid var(--hairline-strong);
+  border:1px solid var(--control-border);
   color:var(--text-dim);
   padding:0 3px;
   font-size:9.5px;
+}
+@media (max-width:640px){
+  .scroll-hint{font-size:10.5px;margin-top:6px}
 }
 </style>
 </head>
@@ -640,7 +668,7 @@ th:nth-child(9){width:20ch;text-align:right}
   <div class="telem">
     <span id="performanceState" class="muted" data-i18n-prefix="performance">性能：—</span>
     <span class="sep">|</span>
-    <span id="gapState" class="warn"></span>
+    <span id="gapState" class="muted"></span>
     <span class="sep">|</span>
     <span id="recoveryState" data-i18n-prefix="recovery">最近恢复：—</span>
   </div>
@@ -664,7 +692,7 @@ th:nth-child(9){width:20ch;text-align:right}
   </details>
 </div>
 
-<div class="toolbar">
+<div class="toolbar" id="historyToolbar">
   <label><span data-i18n="historySession">历史会话</span> <select id="historySession"><option value="" data-i18n="liveSession">实时会话</option></select></label>
   <button id="refreshHistory" class="btn-ghost" type="button" data-i18n="refresh">刷新列表</button>
   <button id="loadHistory" class="btn-ghost" type="button" data-i18n="review">回看</button>
@@ -694,7 +722,8 @@ th:nth-child(9){width:20ch;text-align:right}
       <h2 id="topologyName"></h2>
       <span id="topologyDescription" class="muted"></span>
     </div>
-    <section id="topology" aria-label="Linux 子系统性能数据流图" data-i18n-aria="topologyAria"></section>
+    <section id="topology" aria-label="Linux 子系统性能数据流图" data-i18n-aria="topologyAria" tabindex="0"></section>
+    <p class="scroll-hint" id="topologyScrollHint" data-i18n="hScrollTopology" hidden></p>
   </section>
   <div class="toolbar series-bar">
     <div class="series-bar-left">
@@ -718,7 +747,7 @@ th:nth-child(9){width:20ch;text-align:right}
       <label><span data-i18n="show">显示</span> <select id="top"><option>16</option><option>32</option><option>64</option><option value="0" data-i18n="all">全部</option></select></label>
       <span id="processState" class="muted"></span>
     </div>
-    <div class="scroll">
+    <div class="scroll" id="processScroll" tabindex="0" role="region" aria-label="进程表，可横向滚动" data-i18n-aria="processTableRegion">
       <table>
         <thead>
           <tr>
@@ -736,11 +765,12 @@ th:nth-child(9){width:20ch;text-align:right}
         <tbody id="processes"></tbody>
       </table>
     </div>
+    <p class="scroll-hint" id="processScrollHint" data-i18n="hScrollProcess" hidden></p>
   </div>
 </section>
 
 <section id="tab-trace" class="chart-panel">
-  <div class="toolbar">
+  <div class="toolbar" id="traceToolbar">
     <span class="section-title" data-i18n="traceTitle">单进程 Trace</span>
     <label>PID <input id="pid" type="number" min="1" style="width:90px"></label>
     <label><span data-i18n="interval">间隔</span> <input id="traceInterval" type="number" min="1" value="1" style="width:54px"><span data-i18n="seconds">秒</span></label>
@@ -785,7 +815,9 @@ const I18N={
     topologyBack:'返回子系统',topologyOpen:'拓扑',topologyWaiting:'等待样本',topologyReady:'正常',
     topologyPartial:'部分不可用',topologyMissing:'未采集',topologyNoBinding:'暂无绑定指标',
     topologyObserved:'项指标',topologyInterface:'接口指标',
-    kbdTabs:'切换视图',kbdFilter:'筛选进程',kbdConfig:'连接配置',kbdBack:'返回概览'
+    kbdTabs:'切换视图',kbdFilter:'筛选进程',kbdConfig:'连接配置',kbdBack:'返回概览',
+    hScrollProcess:'横向滚动查看更多列',hScrollTopology:'横向滚动查看更多数据流',processTableRegion:'进程表，可横向滚动',
+    emptyCharts:'等待指标样本',emptyProcesses:'等待进程样本',emptyTrace:'等待 Trace 数据',noMatchProcesses:'没有匹配的进程'
   },
   en:{
     language:'Language',disconnected:'Disconnected',connected:'Connected',connectionLost:'Connection lost',connectionClosed:'Disconnected',disconnect:'Disconnect',
@@ -803,7 +835,9 @@ const I18N={
     topologyBack:'Subsystems',topologyOpen:'Flow',topologyWaiting:'Waiting',topologyReady:'OK',
     topologyPartial:'Partial',topologyMissing:'Not collected',topologyNoBinding:'No metric binding',
     topologyObserved:'metrics',topologyInterface:'Interface metrics',
-    kbdTabs:'tabs',kbdFilter:'filter',kbdConfig:'config',kbdBack:'back'
+    kbdTabs:'tabs',kbdFilter:'filter',kbdConfig:'config',kbdBack:'back',
+    hScrollProcess:'Scroll horizontally for more columns',hScrollTopology:'Scroll horizontally for the full data flow',processTableRegion:'Process table, scrollable horizontally',
+    emptyCharts:'Waiting for metric samples',emptyProcesses:'Waiting for process samples',emptyTrace:'Waiting for Trace data',noMatchProcesses:'No matching processes'
   }
 };
 let language='zh-CN';
@@ -958,7 +992,7 @@ function decodeWire(obj){
 }
 
 let points=new Map(),selected=[],memoryBatches=[],gaps=[],seen=new Set(),renderQueued=false,dbWarned=false,processSequence=0,traceSequence=0,viewGeneration=0;
-function message(text,bad=false){$('message').textContent=text;$('message').className=bad?'warn':'';}
+function message(text,bad=false){$('message').textContent=text;$('message').className=bad?'state-error':'';}
 function bytes(n){if(n==null)return '—';for(const [d,u]of [[1073741824,'GiB'],[1048576,'MiB'],[1024,'KiB']])if(n>=d)return(n/d).toFixed(2)+' '+u;return n+' B';}
 function compactBytes(n){if(n==null)return '—';for(const [d,u]of [[1073741824,'G'],[1048576,'M'],[1024,'K']])if(n>=d)return(n/d).toFixed(1)+u;return n+'B';}
 function formatVal(v,unit){
@@ -1008,6 +1042,7 @@ async function save(store,value){
   }catch(e){
     if(!dbWarned){message(t('浏览器历史保存失败（可能容量不足）：')+e.message,true);dbWarned=true;}
     $('historyState').textContent=t('历史保存失败');
+    $('historyState').classList.add('state-error-text');
   }
 }
 async function records(store,key){
@@ -1121,6 +1156,18 @@ function resetView(){
   $('metric').replaceChildren();
 }
 function queueRender(){if(!renderQueued){renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;render();});}}
+function syncEmpty(host,id,text,show){
+  let node=$(id);
+  if(!show){node?.remove();return;}
+  if(!node){node=element('div');node.id=id;node.className='state-empty';}
+  if(node.textContent!==text)node.textContent=text;
+  if(node.parentElement!==host)host.append(node);
+}
+function updateScrollHints(){
+  for(const [box,hint]of [[$('processScroll'),$('processScrollHint')],[$('topology'),$('topologyScrollHint')]]){
+    hint.hidden=!(box&&box.offsetParent&&box.scrollWidth>box.clientWidth+1);
+  }
+}
 
 function plotBatch(b){
   for(const s of b.samples){
@@ -1342,7 +1389,7 @@ function draw(card,key,pal){
   const curEl=card.querySelector('.chart-cur');
   const ttEl=card._tooltip;
   const ctx=canvas.getContext('2d');
-  const ratio=devicePixelRatio||1,w=Math.max(canvas.clientWidth,220),h=102;
+  const ratio=devicePixelRatio||1,w=Math.max(canvas.clientWidth,220),h=canvas.clientHeight||102;
   if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
     canvas.width=Math.round(w*ratio);
     canvas.height=Math.round(h*ratio);
@@ -1656,6 +1703,7 @@ function render(){
   const maxCpu=Math.max(5,...rows.map(p=>p.cpu_percent||0));
   if(limit)rows=rows.slice(0,limit);
   $('processState').textContent=rows.length+'/'+total+(language==='en'?' processes':t(' 个进程'))+(coverage?'':(language==='en'?' · incomplete/skipped':t(' · 本轮覆盖不足/跳过')));
+  $('processState').className=coverage?'muted':'state-warn-text';
   const body=$('processes'),active=new Set();
   for(const [index,p]of rows.entries()){
     const key=p.identity.pid+':'+p.identity.starttime_ticks;
@@ -1706,9 +1754,27 @@ function render(){
     if(body.children[index]!==row)body.insertBefore(row,body.children[index]||null);
   }
   for(const [key,row]of processNodes)if(!active.has(key)){row.remove();processNodes.delete(key);}
+  if(rows.length===0){
+    const emptyText=latestProcesses.length?t('noMatchProcesses'):t('emptyProcesses');
+    let row=$('processesEmpty');
+    if(!row){
+      row=element('tr');
+      row.id='processesEmpty';
+      row.className='state-empty-row';
+      const td=element('td');
+      td.colSpan=9;
+      td.className='state-empty-cell';
+      row.append(td);
+    }
+    row.firstChild.textContent=emptyText;
+    if(row.parentElement!==body)body.append(row);
+  }else $('processesEmpty')?.remove();
   const gapCount=gaps.filter(g=>g.session===viewSession&&!g.recovered).length;
   $('gapState').textContent=gapCount+(language==='en'?' unrecovered gaps':t(' 个未补齐断链区间'));
-  $('gapState').className=gapCount?'err':'muted';
+  $('gapState').className=gapCount?'state-error-text':'muted';
+  syncEmpty($('charts'),'chartsEmpty',t('emptyCharts'),chartNodes.size===0);
+  syncEmpty($('traceFields'),'traceFieldsEmpty',t('emptyTrace'),traceNodes.size===0);
+  updateScrollHints();
 }
 
 function traceGroup(metric){
@@ -1731,7 +1797,9 @@ function renderTraceFields(batch){
       d=element('details');
       d.append(element('summary'),element('pre'));
       traceNodes.set(key,d);
-      $('traceFields').append(d);
+      const empty=$('traceFieldsEmpty');
+      if(empty&&empty.parentElement===$('traceFields'))$('traceFields').insertBefore(d,empty);
+      else $('traceFields').append(d);
     }
     const title=traceGroup(s.metric)+' · '+s.metric+' · '+s.entity+' · '+s.status;
     const value=s.value==null?'—':typeof s.value==='object'?writeJson(s.value):String(s.value);
@@ -1744,6 +1812,8 @@ function showTrace(value){
   trace=value;
   const pid=value.options?.pid;
   $('traceState').textContent=value.state+(pid?' · PID '+pid:'')+(value.identity?t(' · 启动标识 ')+value.identity.starttime_ticks:'')+(value.error?' · '+value.error:'');
+  $('traceState').className=value.error?'state-error-text':['running','stopping'].includes(value.state)?'':'muted';
+  if(['running','stopping'].includes(value.state)&&!value.error)$('traceState').dataset.busy='true';else delete $('traceState').dataset.busy;
   $('startTrace').disabled=!connected||['running','stopping'].includes(value.state);
   $('stopTrace').disabled=!connected||!['running','stopping'].includes(value.state);
 }
@@ -1772,7 +1842,7 @@ function showPerformance(value){
   const spans=Object.entries(value.performance.windows||{}).map(([name,w])=>name+' '+(w.span_seconds==null?'—':Number(w.span_seconds).toFixed(1)+'s')).join(' / ');
   const times=active.map(([name,s])=>name+' '+(Number(s.last_sample_us)/1000).toFixed(1)+' ms').join(' / ');
   $('performanceState').textContent=t('performance')+status+(notSaved?' · '+(language==='en'?'live received, history not saved':t('实时已接收、历史未保存')):'')+' · '+times+' · '+(language==='en'?'cache ':t('缓存 '))+bytes(Number(value.memory_bytes||0)+Number(value.trace_memory_bytes||0))+' · '+(language==='en'?'window span ':t('窗口跨度 '))+(spans||'—');
-  $('performanceState').className=status==='ok'?'ok':'warn';
+  $('performanceState').className=status==='ok'?'ok':'state-warn-text';
 }
 async function refreshHealth(id,signal){
   try{
@@ -1822,7 +1892,7 @@ async function recover(id,through=0,throughUptime=lastUptime){
     gap.end_wall=Date.now();
     gap.recovered=complete;
     $('recoveryState').textContent=t('recovery')+(complete?(language==='en'?'complete':t('已补齐')):(language==='en'?'incomplete (window missing)':t('incomplete（窗口缺失）')));
-    $('recoveryState').className=complete?'ok':'warn';
+    $('recoveryState').className=complete?'ok':'state-warn-text';
     pendingGap=null;
     await save('gaps',gap);
     requireConnection(id);
@@ -1888,6 +1958,7 @@ async function connectionLoop(id){
       const signal=controller.signal;
       connected=true;
       $('connectionConfig').open=false;
+      delete $('connectionConfig').dataset.busy;
       $('device').textContent=t('device')+base;
       $('intervalState').textContent=t('samplingInterval')+(cap.sampling_interval_s??'—')+' s';
       $('connection').textContent=t('connected');
@@ -1922,6 +1993,7 @@ async function connectionLoop(id){
 }
 function stopConnection(){
   clearTimeout(healthTimer);healthTimer=null;
+  delete $('connectionConfig').dataset.busy;
   $('connectionConfig').open=true;
   if(session&&connected&&!pendingGap){
     pendingGap={id:base+'|'+session+'#gap#'+gapId(),session:base+'|'+session,from_sequence:lastSequence,to_sequence:null,from_uptime:lastUptime,to_uptime:null,start_wall:Date.now(),end_wall:null,recovered:false};
@@ -1951,18 +2023,22 @@ $('connectForm').onsubmit=e=>{
   resetView();
   for(const record of memoryBatches.filter(r=>r.session===viewSession))plotBatch(record.batch);
   $('connect').disabled=true;$('disconnect').disabled=false;
+  $('connectionConfig').dataset.busy='true';
   connectionLoop(++generation);
 };
 $('disconnect').onclick=stopConnection;
 $('startTrace').onclick=async()=>{
-  const active=generation;
+  const active=generation,bar=$('traceToolbar');
+  bar.dataset.busy='true';
   try{
     const value=await(await api('/api/v1/trace',{method:'POST',body:JSON.stringify({pid:Number($('pid').value),interval:Number($('traceInterval').value),extended:true,threads:$('threads').checked,sensitive:$('sensitive').checked})})).json();
     requireConnection(active);showTrace(value);
   }catch(e){if(active===generation)message(e.message,true);}
+  finally{if(active===generation)delete bar.dataset.busy;}
 };
 $('stopTrace').onclick=async()=>{
-  const active=generation;
+  const active=generation,bar=$('traceToolbar');
+  bar.dataset.busy='true';
   try{
     const result=await(await api('/api/v1/trace',{method:'DELETE'})).json();
     requireConnection(active);showTrace(result);
@@ -1973,6 +2049,7 @@ $('stopTrace').onclick=async()=>{
       requireConnection(active);showTrace(result);
     }
   }catch(e){if(active===generation)message(e.message,true);}
+  finally{if(active===generation)delete bar.dataset.busy;}
 };
 for(const id of ['search','sort','top'])$(id).oninput=queueRender;
 $('allCharts').onclick=()=>{selected=Array.from(points.keys());queueRender();};
@@ -2003,17 +2080,26 @@ $('export').onclick=async()=>{
     downloadBlob(blob,'procface-history.'+format);
   }catch(e){message(e.message,true);}
 };
-$('refreshHistory').onclick=()=>refreshSessions().catch(e=>message(e.message,true));
+$('refreshHistory').onclick=async()=>{
+  const bar=$('historyToolbar');
+  bar.dataset.busy='true';
+  try{await refreshSessions();}catch(e){message(e.message,true);}finally{delete bar.dataset.busy;}
+};
 $('loadHistory').onclick=async()=>{
   const key=$('historySession').value;if(!key)return;
-  viewing=true;viewSession=key;resetView();
-  const active=viewGeneration;
-  const saved=(await records('batches',key)).sort((a,b)=>a.batch.sequence-b.batch.sequence);
-  const savedGaps=await records('gaps',key);
-  if(active!==viewGeneration)return;
-  gaps=gaps.filter(g=>g.session!==key).concat(savedGaps);
-  for(const item of saved)plotBatch(item.batch);
-  message(t('回看历史会话；实时连接与 daemon 采集继续。'));
+  const bar=$('historyToolbar');
+  bar.dataset.busy='true';
+  try{
+    viewing=true;viewSession=key;resetView();
+    const active=viewGeneration;
+    const saved=(await records('batches',key)).sort((a,b)=>a.batch.sequence-b.batch.sequence);
+    const savedGaps=await records('gaps',key);
+    if(active!==viewGeneration)return;
+    gaps=gaps.filter(g=>g.session!==key).concat(savedGaps);
+    for(const item of saved)plotBatch(item.batch);
+    message(t('回看历史会话；实时连接与 daemon 采集继续。'));
+  }catch(e){message(e.message,true);}
+  finally{delete bar.dataset.busy;}
 };
 $('live').onclick=()=>{
   viewing=false;viewSession=base+'|'+session;resetView();
@@ -2202,6 +2288,7 @@ function topologyRenderDiagram(){
     svg.append(group);
   }
   host.append(svg);
+  updateScrollHints();
 }
 function renderTopology(){topologyRenderOverview();if(topologyScreen==='detail')topologyRenderDiagram();}
 const renderWithTopology=render;
