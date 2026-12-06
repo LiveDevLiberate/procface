@@ -1,162 +1,2224 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ProcFace</title>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ProcFace</title>
 <style>
-[hidden]{display:none!important}:root{color-scheme:light dark;font:14px ui-monospace,SFMono-Regular,Consolas,monospace;--line:#aaa5;--accent:#2582c5;--warn:#cb503b}*{box-sizing:border-box}body{margin:0;padding:20px;max-width:1440px;margin:auto}header{display:flex;gap:16px;align-items:center;flex-wrap:wrap}h1{font-size:22px;margin:0}h2{font-size:16px}input,select,button{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:0;background:transparent;color:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}label{display:inline-flex;gap:6px;align-items:center}form,.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}#message{min-height:1.5em;white-space:pre-wrap;overflow-wrap:anywhere}.warn{color:var(--warn)}.muted{opacity:.65}.tabs{display:flex;gap:0;margin:16px 0;border-bottom:1px solid var(--line)}.tabs button{border-bottom:0}.tabs button[aria-selected=true]{background:var(--line)}.chart-panel{display:none}.chart-panel.active{display:block}.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}.chart{border:1px solid var(--line);padding:10px}.chart header{font-size:12px;justify-content:space-between}.chart button{padding:2px 5px}canvas{width:100%;height:160px;display:block}table{width:100%;min-width:780px;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-weight:500;opacity:.75}.scroll{max-height:400px;overflow:auto}details{margin:14px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;border:1px solid var(--line);padding:8px}#traceFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px}#traceFields details{min-width:0}progress{width:100px}a{color:var(--accent)}.badge{border:1px solid var(--warn);padding:3px 6px;color:var(--warn)}
-button::before{content:'['}button::after{content:']'}.topology-card::before,.topology-card::after{content:none}
-#charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}.chart-group{min-width:0;margin-bottom:8px}.chart-group h2{border-bottom:1px solid var(--line);padding-bottom:5px}
-#processes td:nth-child(1),#processes td:nth-child(4),#processes td:nth-child(5),#processes td:nth-child(6),th:nth-child(1),th:nth-child(4),th:nth-child(5),th:nth-child(6){text-align:right;width:10ch}#processes td:nth-child(5),th:nth-child(5){width:14ch}th:nth-child(3){width:7ch}th:nth-child(7){width:18ch}#processes td:nth-child(2){overflow:hidden;text-overflow:ellipsis}#processes td:nth-child(2){min-width:20ch}
-<style>.topology-overview{display:block;overflow:auto;border:1px solid var(--line);padding:8px;background:Canvas}.topology-overview svg{display:block;width:100%;min-width:940px;height:auto}.topology-overview-node{cursor:pointer}.topology-overview-node rect{fill:Canvas;stroke:var(--line);stroke-width:1.5}.topology-overview-node:hover rect,.topology-overview-node:focus-visible rect{stroke:var(--accent);stroke-width:2.5}.topology-overview-node text{fill:CanvasText;font:12px ui-monospace,SFMono-Regular,Consolas,monospace}.topology-overview-node .topology-overview-title{font-size:15px;font-weight:700}.topology-overview-node .topology-overview-value{font-size:18px;font-weight:700}.topology-overview-node .topology-overview-status{font-size:11px;opacity:.7}.topology-overview-node[data-status=ok] rect{stroke:#39865a}.topology-overview-node[data-status=warn] rect{stroke:#c28a35}.topology-overview-node[data-status=waiting] rect{stroke:#888;stroke-dasharray:5 4}.topology-overview-edge{fill:none;stroke:#71818a;stroke-width:2;marker-end:url(#topology-overview-arrow)}.topology-overview-edge-label{font:11px ui-monospace,SFMono-Regular,Consolas,monospace;fill:CanvasText;opacity:.6}.topology-node rect{fill:Canvas;stroke-width:2}.topology-node[data-status=off] rect{stroke-dasharray:5 4}.topology-node .topology-node-band{fill:#2582c5;stroke:none}.topology-node[data-status=warn] .topology-node-band{fill:#c28a35}.topology-node[data-status=off] .topology-node-band{fill:#888}.topology-node .topology-node-title{font-size:14px;font-weight:700}.topology-edge[data-status=off] path{stroke:#8d969b}.topology-edge text{font-weight:600}</style></head><body>
-<header><h1>ProcFace</h1><span id="version" class="muted"></span><span id="connection">未连接</span><button id="disconnect" type="button" disabled data-i18n="disconnect">断开</button><span id="debug" class="badge" hidden data-i18n="unsignedDebug">未签名前端 · 开发调试</span><label class="language"><span data-i18n="language">语言</span> <select id="language"><option value="zh-CN">中文</option><option value="en">English</option></select></label></header>
-<div class="toolbar"><span id="device" data-i18n-prefix="device">设备：—</span><span id="intervalState" data-i18n-prefix="samplingInterval">采样间隔：—</span><span id="uptimeState">uptime：—</span><span id="performanceState" class="muted" data-i18n-prefix="performance">性能：—</span><span id="gapState" class="warn"></span><span id="recoveryState" data-i18n-prefix="recovery">最近恢复：—</span></div>
-<details id="connectionConfig" open><summary data-i18n="connectionConfig">连接配置</summary>
-<form id="connectForm"><label>Daemon <input id="address" value="http://127.0.0.1:9387" placeholder="http://设备IP:9387" required></label><label>Token <input id="token" type="password" autocomplete="off" required></label><button id="connect" data-i18n="connect">连接</button></form>
-</details>
+[hidden]{display:none!important}
+:root{
+  color-scheme:light dark;
+  --bg:#eceff4;
+  --surface:#ffffff;
+  --surface-2:#f8fafc;
+  --surface-hover:#f1f5f9;
+  --hairline:rgba(15,23,42,0.11);
+  --hairline-strong:rgba(15,23,42,0.50);
+  --text:#0f172a;
+  --text-dim:#475569;
+  --text-mute:#526075;
+  --ok:#15803d;
+  --warn:#b45309;
+  --err:#b91c1c;
+  --accent:#0369a1;
+  --cpu:#0284c7;
+  --cpu-text:#0369a1;
+  --load:#b45309;
+  --mem:#0f766e;
+  --disk:#6d28d9;
+  --net:#15803d;
+  --irq:#c2410c;
+  --gap-fill:rgba(220,38,38,0.10);
+  --gap-stripe:rgba(220,38,38,0.34);
+  --bar-track:rgba(15,23,42,0.08);
+  --zebra:rgba(15,23,42,0.025);
+  --badge-warn-bg:rgba(220,38,38,0.10);
+  --badge-warn-fg:#b91c1c;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#080a0f;
+    --surface:#0e121a;
+    --surface-2:#141924;
+    --surface-hover:#181f2d;
+    --hairline:rgba(255,255,255,0.08);
+    --hairline-strong:rgba(255,255,255,0.38);
+    --text:#e2e8f0;
+    --text-dim:#94a3b8;
+    --text-mute:#7d8fa8;
+    --ok:#22c55e;
+    --warn:#f59e0b;
+    --err:#f87171;
+    --accent:#38bdf8;
+    --cpu:#38bdf8;
+    --cpu-text:#38bdf8;
+    --load:#f59e0b;
+    --mem:#2dd4bf;
+    --disk:#a78bfa;
+    --net:#4ade80;
+    --irq:#fb923c;
+    --gap-fill:rgba(239,68,68,0.14);
+    --gap-stripe:rgba(239,68,68,0.38);
+    --bar-track:rgba(255,255,255,0.07);
+    --zebra:rgba(255,255,255,0.025);
+    --badge-warn-bg:rgba(239,68,68,0.16);
+    --badge-warn-fg:#fca5a5;
+  }
+}
+*{box-sizing:border-box;border-radius:0!important}
+html,body{
+  margin:0;
+  padding:0;
+  background:var(--bg);
+  color:var(--text);
+  font:11px/1.25 ui-monospace,"JetBrains Mono","Cascadia Mono","SFMono-Regular",Consolas,"Noto Sans Mono CJK SC","Microsoft YaHei",monospace;
+  font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;
+}
+body{
+  max-width:1600px;
+  margin:0 auto;
+  padding:4px 6px;
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+}
+h1,h2,p{margin:0}
+input,select,button{
+  font:inherit;
+  color:var(--text);
+  background:var(--surface);
+  border:1px solid var(--hairline-strong);
+  padding:1px 5px;
+  height:18px;
+  line-height:14px;
+}
+input,select{background:var(--bg)}
+button{cursor:pointer}
+button:hover:not(:disabled){background:var(--surface-hover);border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visible{
+  outline:1px solid var(--accent);
+  outline-offset:-1px;
+}
+.btn-ghost{
+  background:transparent;
+  border-color:transparent;
+  color:var(--accent);
+  padding:0 3px;
+  height:17px;
+}
+.btn-ghost::before{content:'[';color:var(--text-mute)}
+.btn-ghost::after{content:']';color:var(--text-mute)}
+.btn-ghost:hover:not(:disabled){background:var(--surface-hover);border-color:transparent;color:var(--text)}
+.btn-danger:not(:disabled){color:var(--err)}
+.btn-danger:hover:not(:disabled),.btn-ghost.btn-danger:hover:not(:disabled){
+  color:var(--err);
+  background:var(--badge-warn-bg);
+  border-color:var(--err);
+}
+.btn-danger:hover:not(:disabled)::before,.btn-danger:hover:not(:disabled)::after{color:var(--err)}
+.btn-danger:focus-visible{outline-color:var(--err)}
+label{display:inline-flex;gap:4px;align-items:center;color:var(--text-dim);white-space:nowrap}
+label input[type=checkbox]{height:auto;width:auto;margin:0}
+a{color:var(--accent)}
+.muted{color:var(--text-dim)}
+.warn{color:var(--warn);font-weight:600}
+.ok{color:var(--ok);font-weight:600}
+.err{color:var(--err);font-weight:600}
+.sep{color:var(--hairline);user-select:none}
+
+/* Top bar */
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+  background:var(--surface);
+  border:1px solid var(--hairline);
+  padding:2px 6px;
+  min-height:24px;
+}
+.brand-group,.top-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.topbar h1{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+#version{font-size:10px;color:var(--text-mute)}
+#connection{font-size:10.5px;font-weight:700;color:var(--text-dim)}
+#connection::before{content:'● ';font-size:9px}
+#connection[data-state=ok]{color:var(--ok)}
+#connection[data-state=err]{color:var(--err)}
+#device,#intervalState,#uptimeState{font-size:10.5px;color:var(--text-dim)}
+.badge{
+  background:var(--badge-warn-bg);
+  color:var(--badge-warn-fg);
+  border:1px solid var(--gap-stripe);
+  padding:0 4px;
+  font-size:10px;
+  font-weight:600;
+  line-height:15px;
+}
+
+/* Merged Nav Tabs + Telemetry Bar */
+.telem-nav{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+  background:var(--surface);
+  border:1px solid var(--hairline);
+  padding:0 6px;
+  min-height:22px;
+}
+.tabs{display:flex;align-items:center;gap:10px}
+.tabs button{
+  background:transparent;
+  border:0;
+  border-bottom:2px solid transparent;
+  padding:2px 2px 1px;
+  height:21px;
+  color:var(--text-dim);
+  font-weight:500;
+}
+.tabs button:hover:not(:disabled){background:transparent;color:var(--text)}
+.tabs button[aria-selected=true]{
+  color:var(--text);
+  font-weight:700;
+  border-bottom-color:var(--accent);
+}
+.telem{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:10.5px}
+
+/* Compact Chrome Strips (Connection, History, Help, Message) */
+.chrome-drawers{
+  display:flex;
+  gap:3px;
+  flex-wrap:wrap;
+  align-items:flex-start;
+}
+.strip-details{
+  background:var(--surface);
+  border:1px solid var(--hairline);
+  padding:2px 6px;
+  margin:0;
+  flex:1 1 220px;
+}
+.strip-details[open]{flex:1 0 100%}
+.strip-details summary{
+  cursor:pointer;
+  font-size:10.5px;
+  font-weight:600;
+  color:var(--text-dim);
+  list-style-position:inside;
+  user-select:none;
+}
+.strip-details summary:hover{color:var(--text)}
+.strip-details[open] summary{margin-bottom:3px}
+#connectForm{
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap;
+  align-items:center;
+  margin:0;
+}
+#connectForm input{min-width:170px}
+.help-body{display:flex;flex-direction:column;gap:2px;color:var(--text-dim);font-size:10px;padding-bottom:2px}
+.toolbar{
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap;
+  align-items:center;
+  background:var(--surface);
+  border:1px solid var(--hairline);
+  padding:2px 6px;
+  min-height:22px;
+  margin:0;
+}
+#historyState{margin-left:auto;font-size:10px}
+#message{
+  background:var(--surface-2);
+  border:1px solid var(--hairline);
+  padding:3px 6px;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  font-size:10.5px;
+}
+#message:empty{display:none}
+#message.warn{border-color:var(--err);color:var(--err);background:var(--badge-warn-bg)}
+
+/* Section Titles */
+.section-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:1px 2px;
+  min-height:16px;
+}
+.section-title{
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.04em;
+  color:var(--text-dim);
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+}
+.section-title::before{
+  content:"";
+  display:inline-block;
+  width:3px;
+  height:9px;
+  background:var(--accent);
+}
+
+/* Panels */
+.chart-panel{display:none;flex-direction:column;gap:3px}
+.chart-panel.active{display:flex}
+
+/* Subsystems 6-col 1px Hairline Strip */
+.topology-legend{display:flex;gap:8px;align-items:center;font-size:10px;color:var(--text-dim)}
+.topology-legend span::before{content:'● ';font-size:9px;color:var(--ok)}
+.topology-legend .legend-warn::before{content:'▲ ';color:var(--warn)}
+.topology-legend .legend-off::before{content:'○ ';color:var(--text-mute)}
+.topology-overview{
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:1px;
+  background:var(--hairline);
+  border:1px solid var(--hairline);
+}
+@media (max-width:1080px){.topology-overview{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.topology-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.topology-card{
+  background:var(--surface);
+  border:0;
+  height:auto;
+  line-height:1.25;
+  padding:4px 7px;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  gap:2px;
+  text-align:left;
+  width:100%;
+}
+.topology-card:hover:not(:disabled){background:var(--surface-hover);border-color:transparent}
+.topology-card[data-status=warn]{
+  background:var(--surface-2);
+  box-shadow:inset 0 0 0 1px var(--warn);
+}
+.topology-card-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:4px;
+  font-size:10px;
+  color:var(--text-dim);
+  width:100%;
+}
+.topology-card-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topology-status{font-size:9.5px;color:var(--text-mute);white-space:nowrap}
+.topology-status::before{content:'● ';color:var(--ok)}
+.topology-status[data-status=warn]{color:var(--warn);font-weight:600}
+.topology-status[data-status=warn]::before{content:'▲ ';color:var(--warn)}
+.topology-status[data-status=off]::before{content:'○ ';color:var(--text-mute)}
+.topology-card-mid{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:4px;
+  width:100%;
+}
+.topology-card-value{
+  font-size:14px;
+  font-weight:700;
+  letter-spacing:-.02em;
+  color:var(--text);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.topology-spark{flex-shrink:0;display:block}
+.topology-card-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:4px;
+  font-size:9.5px;
+  color:var(--text-mute);
+  width:100%;
+}
+.topology-card-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Subsystem Detail Topology SVG */
+#topologyDetail{
+  background:var(--surface);
+  border:1px solid var(--hairline);
+  padding:4px 6px;
+}
+.topology-detail-head{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  padding-bottom:4px;
+  border-bottom:1px solid var(--hairline);
+  margin-bottom:4px;
+}
+.topology-detail-head h2{font-size:11px;font-weight:700}
+#topology{overflow:auto}
+#topology svg{display:block;width:100%;min-width:820px;height:auto;max-height:360px}
+.topology-node,.topology-edge{cursor:pointer}
+.topology-node rect{fill:var(--surface-2);stroke:var(--accent);stroke-width:1.5}
+.topology-node[data-status=ok] rect{stroke:var(--ok)}
+.topology-node[data-status=warn] rect{stroke:var(--warn)}
+.topology-node[data-status=off] rect{stroke:var(--hairline-strong);stroke-dasharray:4 3}
+.topology-node:hover rect,.topology-node:focus-visible rect{stroke:var(--accent);stroke-width:2.5;fill:var(--surface-hover)}
+.topology-node text{fill:var(--text);font-size:12px;font-weight:700}
+.topology-node .topology-row{font-size:11px;font-weight:400;fill:var(--text-dim)}
+.topology-node .topology-muted{fill:var(--text-mute)}
+.topology-edge path{fill:none;stroke:var(--accent);stroke-width:1.5}
+.topology-edge[data-status=ok] path{stroke:var(--ok)}
+.topology-edge[data-status=warn] path{stroke:var(--warn)}
+.topology-edge[data-status=off] path{stroke:var(--text-mute);stroke-dasharray:4 3}
+.topology-edge:hover path,.topology-edge:focus-visible path{stroke-width:2.5}
+.topology-edge text{fill:var(--text-dim);font-size:10.5px;font-weight:600}
+
+/* Charts: 4-col hairline grid with group headers */
+.series-bar{justify-content:space-between}
+.series-bar-left,.series-bar-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#charts{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:3px;
+}
+@media (max-width:1120px){#charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){#charts{grid-template-columns:1fr}}
+.chart-group{
+  min-width:0;
+  grid-column:span var(--cols,1);
+  display:flex;
+  flex-direction:column;
+}
+@media (max-width:1120px){.chart-group{grid-column:span min(var(--cols,1),2)}}
+@media (max-width:640px){.chart-group{grid-column:span 1}}
+.chart-group h2{
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.04em;
+  color:var(--text-dim);
+  padding:2px 5px;
+  background:var(--surface-2);
+  border:1px solid var(--hairline);
+  border-bottom:0;
+  display:flex;
+  align-items:center;
+  gap:5px;
+}
+.chart-group h2::before{
+  content:"";
+  display:inline-block;
+  width:3px;
+  height:8px;
+  background:var(--group-color,var(--accent));
+}
+.charts{
+  display:grid;
+  grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));
+  gap:0;
+  border-top:1px solid var(--hairline);
+  border-left:1px solid var(--hairline);
+}
+@media (max-width:1120px){.charts{grid-template-columns:repeat(min(var(--cols,1),2),minmax(0,1fr))}}
+@media (max-width:640px){.charts{grid-template-columns:1fr}}
+#traceCharts.charts{
+  grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+}
+.chart{
+  background:var(--surface);
+  border-right:1px solid var(--hairline);
+  border-bottom:1px solid var(--hairline);
+  padding:4px 6px 3px;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  min-width:0;
+  position:relative;
+}
+.chart header{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:4px;
+  font-size:10.5px;
+  line-height:1.15;
+}
+.chart-name{
+  font-weight:600;
+  color:var(--text);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  min-width:0;
+}
+.chart-stats{display:flex;align-items:baseline;gap:5px;flex-shrink:0}
+.chart-minmax{font-size:9.5px;color:var(--text-mute)}
+.chart-cur{font-size:11px;font-weight:700}
+.chart-ops{display:inline-flex;align-items:center;gap:2px}
+.chart button{
+  background:transparent;
+  border:0;
+  padding:0 2px;
+  height:14px;
+  line-height:14px;
+  font-size:9.5px;
+  color:var(--text-mute);
+}
+.chart button:hover{color:var(--text);background:var(--surface-hover)}
+.chart .chart-close:hover{color:var(--err);background:var(--badge-warn-bg);box-shadow:inset 0 0 0 1px var(--err)}
+.chart .chart-close:focus-visible{outline-color:var(--err)}
+.chart canvas{width:100%;height:102px;display:block;touch-action:pan-y;cursor:crosshair}
+.chart-tooltip{
+  position:absolute;
+  z-index:5;
+  pointer-events:none;
+  background:var(--surface-2);
+  border:1px solid var(--hairline-strong);
+  padding:3px 6px;
+  font-size:10px;
+  line-height:1.3;
+  color:var(--text);
+  white-space:nowrap;
+  display:none;
+}
+.chart-tooltip .tt-time{color:var(--text-mute);font-size:9.5px}
+.chart-tooltip .tt-val{font-weight:700}
+
+/* Process Table */
+.proc-panel{
+  background:var(--surface);
+  border:1px solid var(--hairline);
+  display:flex;
+  flex-direction:column;
+}
+.proc-toolbar{
+  background:var(--surface-2);
+  border:0;
+  border-bottom:1px solid var(--hairline);
+}
+#processState{margin-left:auto;font-size:10px}
+.scroll{max-height:calc(100vh - 170px);min-height:240px;overflow:auto}
+table{width:100%;min-width:740px;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+thead th{
+  position:sticky;
+  top:0;
+  z-index:1;
+  background:var(--surface-2);
+  color:var(--text-mute);
+  font-weight:600;
+  font-size:9.5px;
+  text-align:left;
+  padding:2px 6px;
+  border-bottom:1px solid var(--hairline);
+  white-space:nowrap;
+}
+#processes td{
+  padding:1.5px 6px;
+  border-bottom:1px solid var(--hairline);
+  white-space:nowrap;
+  height:17px;
+  font-size:10.5px;
+}
+#processes tr:nth-child(even) td{background:var(--zebra)}
+#processes tr:hover td{background:var(--surface-hover)}
+#processes td:nth-child(1),#processes td:nth-child(4),#processes td:nth-child(5),#processes td:nth-child(6),#processes td:nth-child(7),#processes td:nth-child(8),
+th:nth-child(1),th:nth-child(4),th:nth-child(5),th:nth-child(6),th:nth-child(7),th:nth-child(8){text-align:right}
+th:nth-child(1){width:7ch}
+th:nth-child(2){width:auto}
+th:nth-child(3){width:5ch}
+th:nth-child(4){width:14ch}
+th:nth-child(5){width:11ch}
+th:nth-child(6){width:5ch}
+th:nth-child(7){width:7ch}
+th:nth-child(8){width:9ch}
+th:nth-child(9){width:20ch;text-align:right}
+#processes td:nth-child(2){overflow:hidden;text-overflow:ellipsis;font-weight:500}
+#processes td:nth-child(1),#processes td:nth-child(7),#processes td:nth-child(8){color:var(--text-dim)}
+#processes td[data-st=R]{color:var(--ok);font-weight:700}
+#processes td[data-st=D],#processes td[data-st=Z]{color:var(--warn);font-weight:700}
+#processes td:nth-child(9){text-align:right}
+.bar-cell{display:flex;align-items:center;justify-content:flex-end;gap:5px}
+.bar-track{width:48px;height:6px;background:var(--bar-track);display:inline-block;position:relative;flex-shrink:0}
+.bar-fill{height:100%;display:block;background:var(--cpu)}
+.cpu-val{min-width:5ch;text-align:right}
+.tbl-act{
+  background:transparent;
+  border:0;
+  color:var(--accent);
+  padding:0 2px;
+  height:15px;
+  line-height:15px;
+  font-size:10px;
+}
+.tbl-act::before{content:'[';color:var(--text-mute)}
+.tbl-act::after{content:']';color:var(--text-mute)}
+.tbl-act:hover{background:var(--surface-hover);color:var(--text)}
+
+/* Trace Tab */
+#traceFields{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+  gap:1px;
+  background:var(--hairline);
+  border:1px solid var(--hairline);
+}
+#traceFields details{
+  min-width:0;
+  margin:0;
+  background:var(--surface);
+  padding:3px 6px;
+}
+#traceFields summary{cursor:pointer;font-size:10.5px;color:var(--text-dim);font-weight:600}
+#traceFields summary:hover{color:var(--text)}
+#traceFields pre{
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  max-height:180px;
+  overflow:auto;
+  border:0;
+  border-top:1px solid var(--hairline);
+  margin:3px 0 0;
+  padding:4px 0 0;
+  font-size:10.5px;
+}
+
+/* Footer Keybind Bar */
+.footbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+  min-height:16px;
+  padding:0 2px;
+  font-size:10px;
+  color:var(--text-mute);
+}
+.kbd{
+  background:var(--surface);
+  border:1px solid var(--hairline-strong);
+  color:var(--text-dim);
+  padding:0 3px;
+  font-size:9.5px;
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand-group">
+    <h1>ProcFace</h1>
+    <span id="version" class="muted"></span>
+    <span id="connection" data-state="off">未连接</span>
+    <span id="debug" class="badge" hidden data-i18n="unsignedDebug">未签名前端 · 开发调试</span>
+    <span class="sep">|</span>
+    <span id="device" data-i18n-prefix="device">设备：—</span>
+    <span id="intervalState" data-i18n-prefix="samplingInterval">采样间隔：—</span>
+    <span id="uptimeState">uptime：—</span>
+  </div>
+  <div class="top-actions">
+    <button id="disconnect" class="btn-ghost btn-danger" type="button" disabled data-i18n="disconnect">断开</button>
+    <label class="language"><span data-i18n="language">语言</span> <select id="language"><option value="zh-CN">中文</option><option value="en">English</option></select></label>
+  </div>
+</header>
+
+<div class="telem-nav">
+  <nav class="tabs" role="tablist" aria-label="主视图" data-i18n-aria="mainView">
+    <button id="label-overview" role="tab" type="button" data-tab="overview" aria-controls="tab-overview" aria-selected="true" data-i18n="overview">总览</button>
+    <button id="label-process" role="tab" type="button" data-tab="process" aria-controls="tab-process" aria-selected="false" tabindex="-1" data-i18n="process">进程</button>
+    <button id="label-trace" role="tab" type="button" data-tab="trace" aria-controls="tab-trace" aria-selected="false" tabindex="-1">Trace</button>
+  </nav>
+  <div class="telem">
+    <span id="performanceState" class="muted" data-i18n-prefix="performance">性能：—</span>
+    <span class="sep">|</span>
+    <span id="gapState" class="warn"></span>
+    <span class="sep">|</span>
+    <span id="recoveryState" data-i18n-prefix="recovery">最近恢复：—</span>
+  </div>
+</div>
+
+<div class="chrome-drawers">
+  <details id="connectionConfig" class="strip-details" open>
+    <summary data-i18n="connectionConfig">连接配置</summary>
+    <form id="connectForm">
+      <label>Daemon <input id="address" value="http://127.0.0.1:9387" placeholder="http://设备IP:9387" required></label>
+      <label>Token <input id="token" type="password" autocomplete="off" required></label>
+      <button id="connect" data-i18n="connect">连接</button>
+    </form>
+  </details>
+  <details class="strip-details">
+    <summary data-i18n="connectionHelp">连接说明与校验边界</summary>
+    <div class="help-body">
+      <p data-i18n="connectionHelpText">GitHub Pages 在线入口需要 daemon 显式允许该 HTTPS Origin；本地 file 页面需要显式允许 null origin。也可以在开发机通过静态 HTTP 服务打开本文件。浏览器可能要求本地网络访问权限或限制 HTTPS 页面连接 HTTP 设备；连接失败时请检查权限、地址、端口、token 和 CORS，不要关闭浏览器安全机制。</p>
+      <p data-i18n="signatureHelp">未签名开发页面需要 daemon 启用开发调试。签名版本声明的建链检查不能证明当前运行代码未经修改；下载文件应在打开前使用发布公钥独立验证外部签名校验清单。</p>
+    </div>
+  </details>
+</div>
+
+<div class="toolbar">
+  <label><span data-i18n="historySession">历史会话</span> <select id="historySession"><option value="" data-i18n="liveSession">实时会话</option></select></label>
+  <button id="refreshHistory" class="btn-ghost" type="button" data-i18n="refresh">刷新列表</button>
+  <button id="loadHistory" class="btn-ghost" type="button" data-i18n="review">回看</button>
+  <button id="live" class="btn-ghost" type="button" data-i18n="goLive">回到实时</button>
+  <span class="sep">|</span>
+  <label><span data-i18n="export">导出</span> <select id="format"><option>json</option><option>csv</option><option>tsv</option></select></label>
+  <button id="export" class="btn-ghost" type="button" data-i18n="exportSession">导出本会话</button>
+  <button id="clearHistory" class="btn-ghost btn-danger" type="button" data-i18n="clearHistory">清除本会话历史</button>
+  <span id="historyState" class="muted"></span>
+</div>
+
 <div id="message" role="status" aria-live="polite"></div>
-<details><summary data-i18n="connectionHelp">连接说明与校验边界</summary><p data-i18n="connectionHelpText">GitHub Pages 在线入口需要 daemon 显式允许该 HTTPS Origin；本地 file 页面需要显式允许 null origin。也可以在开发机通过静态 HTTP 服务打开本文件。浏览器可能要求本地网络访问权限或限制 HTTPS 页面连接 HTTP 设备；连接失败时请检查权限、地址、端口、token 和 CORS，不要关闭浏览器安全机制。</p><p data-i18n="signatureHelp">未签名开发页面需要 daemon 启用开发调试。签名版本声明的建链检查不能证明当前运行代码未经修改；下载文件应在打开前使用发布公钥独立验证外部签名校验清单。</p></details>
-<div class="toolbar"><label><span data-i18n="historySession">历史会话</span> <select id="historySession"><option value="" data-i18n="liveSession">实时会话</option></select></label><button id="refreshHistory" data-i18n="refresh">刷新列表</button><button id="loadHistory" data-i18n="review">回看</button><button id="live" data-i18n="goLive">回到实时</button><label><span data-i18n="export">导出</span> <select id="format"><option>json</option><option>csv</option><option>tsv</option></select></label><button id="export" data-i18n="exportSession">导出本会话</button><button id="clearHistory" data-i18n="clearHistory">清除本会话历史</button><span id="historyState" class="muted"></span></div>
-<nav class="tabs" role="tablist" aria-label="主视图" data-i18n-aria="mainView"><button id="label-overview" role="tab" type="button" data-tab="overview" aria-controls="tab-overview" aria-selected="true" data-i18n="overview">总览</button><button id="label-process" role="tab" type="button" data-tab="process" aria-controls="tab-process" aria-selected="false" tabindex="-1" data-i18n="process">进程</button><button id="label-trace" role="tab" type="button" data-tab="trace" aria-controls="tab-trace" aria-selected="false" tabindex="-1">Trace</button></nav>
-<section id="tab-overview" class="chart-panel active"><div class="topology-toolbar"><h2 data-i18n="topologyTitle">Linux 子系统</h2><div class="topology-legend" aria-label="状态图例"><span data-i18n="topologyOk">正常</span><span class="legend-warn" data-i18n="topologyWarn">异常或不完整</span><span class="legend-off" data-i18n="topologyOff">不可用</span></div></div><section id="topologyOverview" class="topology-overview" aria-label="子系统概览"></section><section id="topologyDetail" hidden><div class="topology-detail-head"><button id="topologyBack" type="button" data-i18n="topologyBack">返回子系统</button><h2 id="topologyName"></h2><span id="topologyDescription" class="muted"></span></div><section id="topology" aria-label="Linux 子系统性能数据流图" data-i18n-aria="topologyAria"></section></section><div class="toolbar"><label><span data-i18n="moreMetrics">更多指标</span> <select id="metric"><option value="" data-i18n="waitingMetrics">等待指标</option></select></label><button id="addChart" data-i18n="add">添加</button><button id="allCharts" data-i18n="allNumeric">显示全部数值指标</button></div><section id="charts" aria-label="指标图表" data-i18n-aria="metricCharts"></section></section>
-<section id="tab-process" class="chart-panel"><h2 data-i18n="process">进程</h2><div class="toolbar"><input id="search" placeholder="PID / 进程名称" aria-label="筛选进程" data-i18n-placeholder="processFilter" data-i18n-aria="processFilter"><label><span data-i18n="sort">排序</span> <select id="sort"><option value="cpu">CPU</option><option value="memory" data-i18n="memory">内存</option><option value="pid">PID</option><option value="io" disabled>I/O（普通轻量采集不读取）</option></select></label><label><span data-i18n="show">显示</span> <select id="top"><option>16</option><option>32</option><option>64</option><option value="0" data-i18n="all">全部</option></select></label><span id="processState" class="muted"></span></div><div class="scroll"><table><thead><tr><th>PID</th><th data-i18n="name">名称</th><th data-i18n="state">状态</th><th>CPU %</th><th>RSS</th><th data-i18n="threads">线程</th><th data-i18n="actions">操作</th></tr></thead><tbody id="processes"></tbody></table></div></section>
-<section id="tab-trace" class="chart-panel"><h2 data-i18n="traceTitle">单进程 Trace</h2><div class="toolbar"><label>PID <input id="pid" type="number" min="1" style="width:110px"></label><label><span data-i18n="interval">间隔</span> <input id="traceInterval" type="number" min="1" value="1" style="width:70px"><span data-i18n="seconds">秒</span></label><label><input id="threads" type="checkbox"><span data-i18n="threads">线程</span></label><label id="sensitiveLabel" hidden><input id="sensitive" type="checkbox"><span data-i18n="sensitive">敏感诊断</span></label><button id="startTrace" data-i18n="start">开始</button><button id="stopTrace" data-i18n="stopTrace">停止当前 Trace</button><span id="traceState">未连接</span></div><div id="traceCharts" class="charts" aria-label="进程曲线" data-i18n-aria="processCharts"></div><div id="traceFields"></div></section>
+
+<section id="tab-overview" class="chart-panel active">
+  <div class="section-bar">
+    <h2 class="section-title" data-i18n="topologyTitle">Linux 子系统</h2>
+    <div class="topology-legend" aria-label="状态图例">
+      <span data-i18n="topologyOk">正常</span>
+      <span class="legend-warn" data-i18n="topologyWarn">异常或不完整</span>
+      <span class="legend-off" data-i18n="topologyOff">不可用</span>
+    </div>
+  </div>
+  <section id="topologyOverview" class="topology-overview" aria-label="子系统概览"></section>
+  <section id="topologyDetail" hidden>
+    <div class="topology-detail-head">
+      <button id="topologyBack" class="btn-ghost" type="button" data-i18n="topologyBack">返回子系统</button>
+      <h2 id="topologyName"></h2>
+      <span id="topologyDescription" class="muted"></span>
+    </div>
+    <section id="topology" aria-label="Linux 子系统性能数据流图" data-i18n-aria="topologyAria"></section>
+  </section>
+  <div class="toolbar series-bar">
+    <div class="series-bar-left">
+      <span class="section-title" data-i18n="metricCharts">指标图表</span>
+    </div>
+    <div class="series-bar-right">
+      <label><span data-i18n="moreMetrics">更多指标</span> <select id="metric"><option value="" data-i18n="waitingMetrics">等待指标</option></select></label>
+      <button id="addChart" type="button" data-i18n="add">添加</button>
+      <button id="allCharts" type="button" data-i18n="allNumeric">显示全部数值指标</button>
+    </div>
+  </div>
+  <section id="charts" aria-label="指标图表" data-i18n-aria="metricCharts"></section>
+</section>
+
+<section id="tab-process" class="chart-panel">
+  <div class="proc-panel">
+    <div class="toolbar proc-toolbar">
+      <span class="section-title" data-i18n="process">进程</span>
+      <input id="search" placeholder="PID / 进程名称" aria-label="筛选进程" data-i18n-placeholder="processFilter" data-i18n-aria="processFilter">
+      <label><span data-i18n="sort">排序</span> <select id="sort"><option value="cpu">CPU</option><option value="memory" data-i18n="memory">内存</option><option value="pid">PID</option><option value="io" disabled>I/O（普通轻量采集不读取）</option></select></label>
+      <label><span data-i18n="show">显示</span> <select id="top"><option>16</option><option>32</option><option>64</option><option value="0" data-i18n="all">全部</option></select></label>
+      <span id="processState" class="muted"></span>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>PID</th>
+            <th data-i18n="name">名称</th>
+            <th data-i18n="state">状态</th>
+            <th>CPU %</th>
+            <th>RSS</th>
+            <th data-i18n="threads">线程</th>
+            <th>UID</th>
+            <th>CPU s</th>
+            <th data-i18n="actions">操作</th>
+          </tr>
+        </thead>
+        <tbody id="processes"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="tab-trace" class="chart-panel">
+  <div class="toolbar">
+    <span class="section-title" data-i18n="traceTitle">单进程 Trace</span>
+    <label>PID <input id="pid" type="number" min="1" style="width:90px"></label>
+    <label><span data-i18n="interval">间隔</span> <input id="traceInterval" type="number" min="1" value="1" style="width:54px"><span data-i18n="seconds">秒</span></label>
+    <label><input id="threads" type="checkbox"><span data-i18n="threads">线程</span></label>
+    <label id="sensitiveLabel" hidden><input id="sensitive" type="checkbox"><span data-i18n="sensitive">敏感诊断</span></label>
+    <button id="startTrace" type="button" data-i18n="start">开始</button>
+    <button id="stopTrace" type="button" data-i18n="stopTrace">停止当前 Trace</button>
+    <span id="traceState" class="muted">未连接</span>
+  </div>
+  <div id="traceCharts" class="charts" aria-label="进程曲线" data-i18n-aria="processCharts"></div>
+  <div id="traceFields"></div>
+</section>
+
+<footer class="footbar">
+  <div>
+    <span class="kbd">1-3</span> <span data-i18n="kbdTabs">切换视图</span> &nbsp;
+    <span class="kbd">/</span> <span data-i18n="kbdFilter">筛选进程</span> &nbsp;
+    <span class="kbd">c</span> <span data-i18n="kbdConfig">连接配置</span> &nbsp;
+    <span class="kbd">Esc</span> <span data-i18n="kbdBack">返回概览</span>
+  </div>
+  <div>wire: procface-compact-v1 · density: ultra · theme: auto</div>
+</footer>
+
 <script>
 'use strict';
 const BUILD = /*PROCFACE_BUILD*/{"frontend_version":"0.1.1","build_id":"development","api_compatibility":{"min":1,"max":1},"wire_schema":"procface-compact-v1","development":true};
 const $=id=>document.getElementById(id);
 const I18N={
-  'zh-CN':{language:'语言',disconnected:'未连接',connected:'已连接',connectionLost:'连接中断',connectionClosed:'已断开',disconnect:'断开',unsignedDebug:'未签名前端 · 开发调试',connectionConfig:'连接配置',connect:'连接',connectionHelp:'连接说明与校验边界',connectionHelpText:'GitHub Pages 在线入口需要 daemon 显式允许该 HTTPS Origin；本地 file 页面需要显式允许 null origin。也可以在开发机通过静态 HTTP 服务打开本文件。浏览器可能要求本地网络访问权限或限制 HTTPS 页面连接 HTTP 设备；连接失败时请检查权限、地址、端口、token 和 CORS，不要关闭浏览器安全机制。',signatureHelp:'未签名开发页面需要 daemon 启用开发调试。签名版本声明的建链检查不能证明当前运行代码未经修改；下载文件应在打开前使用发布公钥独立验证外部签名校验清单。',historySession:'历史会话',liveSession:'实时会话',refresh:'刷新列表',review:'回看',goLive:'回到实时',export:'导出',exportSession:'导出本会话',clearHistory:'清除本会话历史',mainView:'主视图',overview:'总览',topologyTitle:'Linux 子系统',topologyOk:'正常',topologyWarn:'异常或不完整',topologyOff:'不可用',topologyAria:'Linux 子系统性能数据流图',process:'进程',traceTitle:'单进程 Trace',moreMetrics:'更多指标',waitingMetrics:'等待指标',add:'添加',allNumeric:'显示全部数值指标',metricCharts:'指标图表',processFilter:'PID / 进程名称',sort:'排序',memory:'内存',show:'显示',all:'全部',name:'名称',state:'状态',threads:'线程',actions:'操作',interval:'间隔',seconds:'秒',sensitive:'敏感诊断',start:'开始',stopTrace:'停止当前 Trace',processCharts:'进程曲线',device:'设备：',samplingInterval:'采样间隔：',performance:'性能：',recovery:'最近恢复：',uptime:'uptime：'},
-  en:{language:'Language',disconnected:'Disconnected',connected:'Connected',connectionLost:'Connection lost',connectionClosed:'Disconnected',disconnect:'Disconnect',unsignedDebug:'Unsigned frontend · development',connectionConfig:'Connection',connect:'Connect',connectionHelp:'Connection and verification',connectionHelpText:'The GitHub Pages entry requires the daemon to explicitly allow its HTTPS Origin; a local file page requires explicit null-origin permission. You can also serve this file over static HTTP on the development machine. Browsers may require local-network permission or restrict an HTTPS page from reaching an HTTP device; check permissions, address, port, token and CORS when connecting.',signatureHelp:'An unsigned development page requires daemon development mode. The signed declaration handshake cannot prove that the running browser code was not modified; independently verify the external signature manifest with the release public key before opening downloaded files.',historySession:'History session',liveSession:'Live session',refresh:'Refresh',review:'Review',goLive:'Live',export:'Export',exportSession:'Export session',clearHistory:'Clear session history',mainView:'Main view',overview:'Overview',topologyTitle:'Linux subsystems',topologyOk:'OK',topologyWarn:'Warning or incomplete',topologyOff:'Unavailable',topologyAria:'Linux subsystem performance data flow',process:'Processes',traceTitle:'Single-process Trace',moreMetrics:'More metrics',waitingMetrics:'Waiting for metrics',add:'Add',allNumeric:'Show all numeric metrics',metricCharts:'Metric charts',processFilter:'PID / process name',sort:'Sort',memory:'Memory',show:'Show',all:'All',name:'Name',state:'State',threads:'Threads',actions:'Actions',interval:'Interval',seconds:'s',sensitive:'Sensitive diagnostics',start:'Start',stopTrace:'Stop current Trace',processCharts:'Process charts',device:'Device: ',samplingInterval:'Sampling interval: ',performance:'Performance: ',recovery:'Last recovery: ',uptime:'uptime: '}
+  'zh-CN':{
+    language:'语言',disconnected:'未连接',connected:'已连接',connectionLost:'连接中断',connectionClosed:'已断开',disconnect:'断开',
+    unsignedDebug:'未签名前端 · 开发调试',connectionConfig:'连接配置',connect:'连接',connectionHelp:'连接说明与校验边界',
+    connectionHelpText:'GitHub Pages 在线入口需要 daemon 显式允许该 HTTPS Origin；本地 file 页面需要显式允许 null origin。也可以在开发机通过静态 HTTP 服务打开本文件。浏览器可能要求本地网络访问权限或限制 HTTPS 页面连接 HTTP 设备；连接失败时请检查权限、地址、端口、token 和 CORS，不要关闭浏览器安全机制。',
+    signatureHelp:'未签名开发页面需要 daemon 启用开发调试。签名版本声明的建链检查不能证明当前运行代码未经修改；下载文件应在打开前使用发布公钥独立验证外部签名校验清单。',
+    historySession:'历史会话',liveSession:'实时会话',refresh:'刷新列表',review:'回看',goLive:'回到实时',export:'导出',
+    exportSession:'导出本会话',clearHistory:'清除本会话历史',mainView:'主视图',overview:'总览',topologyTitle:'Linux 子系统',
+    topologyOk:'正常',topologyWarn:'异常或不完整',topologyOff:'不可用',topologyAria:'Linux 子系统性能数据流图',
+    process:'进程',traceTitle:'单进程 Trace',moreMetrics:'更多指标',waitingMetrics:'等待指标',add:'添加',
+    allNumeric:'显示全部数值指标',metricCharts:'指标图表',processFilter:'PID / 进程名称',sort:'排序',memory:'内存',
+    show:'显示',all:'全部',name:'名称',state:'状态',threads:'线程',actions:'操作',interval:'间隔',seconds:'秒',
+    sensitive:'敏感诊断',start:'开始',stopTrace:'停止当前 Trace',processCharts:'进程曲线',device:'设备：',
+    samplingInterval:'采样间隔：',performance:'性能：',recovery:'最近恢复：',uptime:'uptime：',
+    topologyBack:'返回子系统',topologyOpen:'拓扑',topologyWaiting:'等待样本',topologyReady:'正常',
+    topologyPartial:'部分不可用',topologyMissing:'未采集',topologyNoBinding:'暂无绑定指标',
+    topologyObserved:'项指标',topologyInterface:'接口指标',
+    kbdTabs:'切换视图',kbdFilter:'筛选进程',kbdConfig:'连接配置',kbdBack:'返回概览'
+  },
+  en:{
+    language:'Language',disconnected:'Disconnected',connected:'Connected',connectionLost:'Connection lost',connectionClosed:'Disconnected',disconnect:'Disconnect',
+    unsignedDebug:'Unsigned frontend · development',connectionConfig:'Connection',connect:'Connect',connectionHelp:'Connection and verification',
+    connectionHelpText:'The GitHub Pages entry requires the daemon to explicitly allow its HTTPS Origin; a local file page requires explicit null-origin permission. You can also serve this file over static HTTP on the development machine. Browsers may require local-network permission or restrict an HTTPS page from reaching an HTTP device; check permissions, address, port, token and CORS when connecting.',
+    signatureHelp:'An unsigned development page requires daemon development mode. The signed declaration handshake cannot prove that the running browser code was not modified; independently verify the external signature manifest with the release public key before opening downloaded files.',
+    historySession:'History session',liveSession:'Live session',refresh:'Refresh',review:'Review',goLive:'Live',export:'Export',
+    exportSession:'Export session',clearHistory:'Clear session history',mainView:'Main view',overview:'Overview',topologyTitle:'Linux subsystems',
+    topologyOk:'OK',topologyWarn:'Warning or incomplete',topologyOff:'Unavailable',topologyAria:'Linux subsystem performance data flow',
+    process:'Processes',traceTitle:'Single-process Trace',moreMetrics:'More metrics',waitingMetrics:'Waiting for metrics',add:'Add',
+    allNumeric:'Show all numeric metrics',metricCharts:'Metric charts',processFilter:'PID / process name',sort:'Sort',memory:'Memory',
+    show:'Show',all:'All',name:'Name',state:'State',threads:'Threads',actions:'Actions',interval:'Interval',seconds:'s',
+    sensitive:'Sensitive diagnostics',start:'Start',stopTrace:'Stop current Trace',processCharts:'Process charts',device:'Device: ',
+    samplingInterval:'Sampling interval: ',performance:'Performance: ',recovery:'Last recovery: ',uptime:'uptime: ',
+    topologyBack:'Subsystems',topologyOpen:'Flow',topologyWaiting:'Waiting',topologyReady:'OK',
+    topologyPartial:'Partial',topologyMissing:'Not collected',topologyNoBinding:'No metric binding',
+    topologyObserved:'metrics',topologyInterface:'Interface metrics',
+    kbdTabs:'tabs',kbdFilter:'filter',kbdConfig:'config',kbdBack:'back'
+  }
 };
-Object.assign(I18N['zh-CN'],{topologyBack:'返回子系统',topologyOpen:'查看数据流图',topologyWaiting:'等待样本',topologyReady:'数据可用',topologyPartial:'部分指标不可用',topologyMissing:'未采集',topologyNoBinding:'暂无绑定指标',topologyObserved:'可观测指标',topologyInterface:'接口指标'});Object.assign(I18N.en,{topologyBack:'Subsystems',topologyOpen:'Open flow',topologyWaiting:'Waiting for samples',topologyReady:'Data available',topologyPartial:'Some metrics unavailable',topologyMissing:'Not collected',topologyNoBinding:'No metric binding',topologyObserved:'Observed metrics',topologyInterface:'Interface metrics'});
-let language='zh-CN';try{const saved=localStorage.getItem('procface-language');if(Object.hasOwn(I18N,saved))language=saved;}catch{}
-const UI_EN={"浏览器历史保存失败（可能容量不足）：": "Browser history could not be saved (storage may be full): ", "历史保存失败": "History save failed", "实时会话": "Live session", "CPU": "CPU", "负载": "Load", "内存": "Memory", "磁盘": "Disk", "网络": "Network", "压力": "Pressure", "中断": "Interrupts", "软中断": "Soft IRQ", "其他": "Other", "连接已更换": "Connection changed", "等待有效样本": "Waiting for valid samples", " 时间序列": " time series", " 个进程": " processes", " · 本轮覆盖不足/跳过": " · incomplete/skipped", "选择 Trace": "Select Trace", " 个未补齐断链区间": " unrecovered gaps", "状态": "State", "调度": "Scheduling", "线程": "Threads", "原始 procfs": "Raw procfs", " · 启动标识 ": " · start identity ", "；推荐前端 ": "; recommended frontend ", "不支持": "unsupported", "实时已接收、历史未保存": "live received, history not saved", "缓存 ": "cache ", "窗口跨度 ": "window span ", "性能：暂不可用": "Performance: temporarily unavailable", "daemon 会话已更换": "daemon session changed", "已补齐": "complete", "incomplete（窗口缺失）": "incomplete (window missing)", "实时流已关闭": "Live stream closed", "实时事件超过前端大小上限": "Live event exceeds frontend size limit", "API 不兼容；推荐前端 ": "API incompatible; recommended frontend ", "线格式不兼容；推荐前端 ": "Wire format incompatible; recommended frontend ", "建链线格式不兼容；推荐前端 ": "Handshake wire format incompatible; recommended frontend ", "\n请检查地址、token、来源配置和浏览器本地网络权限。": "\nCheck address, token, origin configuration and browser local-network permission.", "请输入不含路径或凭据的 http(s) daemon 地址": "Enter an http(s) daemon address without a path or credentials", "请先连接或选择历史会话": "Connect or select a history session first", "导出 ": "Exported ", " 批 · ": " batches · ", "回看历史会话；实时连接与 daemon 采集继续。": "Reviewing history; the live connection and daemon collection continue.", "清除当前会话的浏览器本地历史？": "Clear this session’s local browser history?", "IndexedDB 已就绪": "IndexedDB ready", "IndexedDB 不可用：仅保留本页最近 2048 批样本": "IndexedDB unavailable: retaining only the latest 2048 batches in this page", "浏览器不允许本地历史存储，关闭页面后历史会丢失。": "Local browser history storage is unavailable; history will be lost when this page closes.", "I/O（普通轻量采集不读取）": "I/O (not read by lightweight collection)", "http://设备IP:9387": "http://device-IP:9387", "设备：": "Device: ", "采样间隔：": "Sampling interval: ", "性能：": "Performance: ", "最近恢复：": "Last recovery: ", "uptime：": "uptime: ", "未连接": "Disconnected", "已连接": "Connected", "连接中断": "Connection lost", "已断开": "Disconnected"};
+let language='zh-CN';
+try{const saved=localStorage.getItem('procface-language');if(Object.hasOwn(I18N,saved))language=saved;}catch{}
+const UI_EN={
+  "浏览器历史保存失败（可能容量不足）：":"Browser history could not be saved (storage may be full): ",
+  "历史保存失败":"History save failed",
+  "实时会话":"Live session",
+  "CPU":"CPU","负载":"Load","内存":"Memory","磁盘":"Disk","网络":"Network","压力":"Pressure","中断":"Interrupts","软中断":"Soft IRQ","其他":"Other",
+  "连接已更换":"Connection changed","等待有效样本":"Waiting for valid samples"," 时间序列":" time series",
+  " 个进程":" processes"," · 本轮覆盖不足/跳过":" · incomplete/skipped","选择 Trace":"Select Trace",
+  " 个未补齐断链区间":" unrecovered gaps","状态":"State","调度":"Scheduling","线程":"Threads","原始 procfs":"Raw procfs",
+  " · 启动标识 ":" · start identity ","；推荐前端 ":"; recommended frontend ","不支持":"unsupported",
+  "实时已接收、历史未保存":"live received, history not saved","缓存 ":"cache ","窗口跨度 ":"window span ",
+  "性能：暂不可用":"Performance: temporarily unavailable","daemon 会话已更换":"daemon session changed",
+  "已补齐":"complete","incomplete（窗口缺失）":"incomplete (window missing)","实时流已关闭":"Live stream closed",
+  "实时事件超过前端大小上限":"Live event exceeds frontend size limit",
+  "API 不兼容；推荐前端 ":"API incompatible; recommended frontend ",
+  "线格式不兼容；推荐前端 ":"Wire format incompatible; recommended frontend ",
+  "建链线格式不兼容；推荐前端 ":"Handshake wire format incompatible; recommended frontend ",
+  "\n请检查地址、token、来源配置和浏览器本地网络权限。":"\nCheck address, token, origin configuration and browser local-network permission.",
+  "请输入不含路径或凭据的 http(s) daemon 地址":"Enter an http(s) daemon address without a path or credentials",
+  "请先连接或选择历史会话":"Connect or select a history session first",
+  "导出 ":"Exported "," 批 · ":" batches · ",
+  "回看历史会话；实时连接与 daemon 采集继续。":"Reviewing history; the live connection and daemon collection continue.",
+  "清除当前会话的浏览器本地历史？":"Clear this session’s local browser history?",
+  "IndexedDB 已就绪":"IndexedDB ready",
+  "IndexedDB 不可用：仅保留本页最近 2048 批样本":"IndexedDB unavailable: retaining only the latest 2048 batches in this page",
+  "浏览器不允许本地历史存储，关闭页面后历史会丢失。":"Local browser history storage is unavailable; history will be lost when this page closes.",
+  "I/O（普通轻量采集不读取）":"I/O (not read by lightweight collection)",
+  "http://设备IP:9387":"http://device-IP:9387",
+  "设备：":"Device: ","采样间隔：":"Sampling interval: ","性能：":"Performance: ","最近恢复：":"Last recovery: ","uptime：":"uptime: ",
+  "未连接":"Disconnected","已连接":"Connected","连接中断":"Connection lost","已断开":"Disconnected"
+};
 function t(key){return I18N[language][key]??(language==='en'?UI_EN[key]:key)??key;}
-function translateText(text,previous){const pairs=[...Object.entries(UI_EN),...Object.entries(I18N['zh-CN']).map(([key,zh])=>[zh,I18N.en[key]])];const map=new Map(pairs.map(([zh,en])=>previous==='en'?[en,zh]:[zh,en]));const keys=[...map.keys()].filter(Boolean).sort((a,b)=>b.length-a.length);const pattern=new RegExp(keys.map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');return text.replace(pattern,key=>map.get(key));}
-function applyLanguage(previous){document.documentElement.lang=language;if(previous&&previous!==language){for(const e of document.querySelectorAll('#connection,#intervalState,#uptimeState,#performanceState,#recoveryState,#historyState,#charts h2,#processes button,#traceFields summary')){if(e.matches('#traceFields summary')){const parts=e.textContent.split(' · ');parts[0]=translateText(parts[0],previous);e.textContent=parts.join(' · ');}else e.textContent=translateText(e.textContent,previous);}}
-for(const e of document.querySelectorAll('[data-i18n]'))e.textContent=t(e.dataset.i18n);for(const e of document.querySelectorAll('[data-i18n-placeholder]'))e.placeholder=t(e.dataset.i18nPlaceholder);for(const e of document.querySelectorAll('[data-i18n-aria]'))e.setAttribute('aria-label',t(e.dataset.i18nAria));if(!previous){for(const e of document.querySelectorAll('[data-i18n-prefix]'))e.textContent=t(e.dataset.i18nPrefix)+'—';$('uptimeState').textContent=t('uptime')+'—';$('connection').textContent=t('disconnected');}for(const b of document.querySelectorAll('button'))b.setAttribute('aria-label',b.textContent);$('language').value=language;$('address').placeholder=t('http://设备IP:9387');$('sort').querySelector('[value="io"]').textContent=t('I/O（普通轻量采集不读取）');}
-$('language').onchange=()=>{const previous=language;language=$('language').value;try{localStorage.setItem('procface-language',language);}catch{}applyLanguage(previous);const oldDevice=I18N[previous].device;if($('device').textContent.startsWith(oldDevice))$('device').textContent=t('device')+$('device').textContent.slice(oldDevice.length);showTrace(trace);for(const [key,card]of chartNodes)card.querySelector('canvas').setAttribute('aria-label',key+t(' 时间序列'));queueRender();};
+function translateText(text,previous){
+  const pairs=[...Object.entries(UI_EN),...Object.entries(I18N['zh-CN']).map(([key,zh])=>[zh,I18N.en[key]])];
+  const map=new Map(pairs.map(([zh,en])=>previous==='en'?[en,zh]:[zh,en]));
+  const keys=[...map.keys()].filter(Boolean).sort((a,b)=>b.length-a.length);
+  const pattern=new RegExp(keys.map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
+  return text.replace(pattern,key=>map.get(key));
+}
+function applyLanguage(previous){
+  document.documentElement.lang=language;
+  if(previous&&previous!==language){
+    for(const e of document.querySelectorAll('#connection,#intervalState,#uptimeState,#performanceState,#recoveryState,#historyState,#charts h2,#processes button,#traceFields summary')){
+      if(e.matches('#traceFields summary')){
+        const parts=e.textContent.split(' · ');
+        parts[0]=translateText(parts[0],previous);
+        e.textContent=parts.join(' · ');
+      }else e.textContent=translateText(e.textContent,previous);
+    }
+  }
+  for(const e of document.querySelectorAll('[data-i18n]'))e.textContent=t(e.dataset.i18n);
+  for(const e of document.querySelectorAll('[data-i18n-placeholder]'))e.placeholder=t(e.dataset.i18nPlaceholder);
+  for(const e of document.querySelectorAll('[data-i18n-aria]'))e.setAttribute('aria-label',t(e.dataset.i18nAria));
+  if(!previous){
+    for(const e of document.querySelectorAll('[data-i18n-prefix]'))e.textContent=t(e.dataset.i18nPrefix)+'—';
+    $('uptimeState').textContent=t('uptime')+'—';
+    $('connection').textContent=t('disconnected');
+  }
+  for(const b of document.querySelectorAll('button')){
+    if(b.classList.contains('topology-card'))continue;
+    if(b.classList.contains('chart-close'))continue;
+    b.setAttribute('aria-label',b.textContent);
+  }
+  $('language').value=language;
+  $('address').placeholder=t('http://设备IP:9387');
+  $('sort').querySelector('[value="io"]').textContent=t('I/O（普通轻量采集不读取）');
+}
+$('language').onchange=()=>{
+  const previous=language;
+  language=$('language').value;
+  try{localStorage.setItem('procface-language',language);}catch{}
+  applyLanguage(previous);
+  const oldDevice=I18N[previous].device;
+  if($('device').textContent.startsWith(oldDevice))$('device').textContent=t('device')+$('device').textContent.slice(oldDevice.length);
+  showTrace(trace);
+  for(const [key,card]of chartNodes)card.querySelector('canvas').setAttribute('aria-label',key+t(' 时间序列'));
+  queueRender();
+};
 applyLanguage();
-for(const button of document.querySelectorAll('button'))button.setAttribute('aria-label',button.textContent);
-function switchTab(name){for(const button of document.querySelectorAll('[data-tab]')){const active=button.dataset.tab===name;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;$('tab-'+button.dataset.tab).classList.toggle('active',active);}queueRender();}
-for(const [index,button]of [...document.querySelectorAll('[data-tab]')].entries()){const panel=$('tab-'+button.dataset.tab);panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',button.id);button.onclick=()=>switchTab(button.dataset.tab);button.onkeydown=e=>{const tabs=[...document.querySelectorAll('[data-tab]')];let next;if(e.key==='ArrowRight')next=(index+1)%3;else if(e.key==='ArrowLeft')next=(index+2)%3;else if(e.key==='Home')next=0;else if(e.key==='End')next=2;else return;e.preventDefault();tabs[next].click();tabs[next].focus();};}
+
+function switchTab(name){
+  for(const card of chartNodes.values())clearCardHover(card);
+  for(const button of document.querySelectorAll('[data-tab]')){
+    const active=button.dataset.tab===name;
+    button.setAttribute('aria-selected',String(active));
+    button.tabIndex=active?0:-1;
+    $('tab-'+button.dataset.tab).classList.toggle('active',active);
+  }
+  queueRender();
+}
+for(const [index,button]of [...document.querySelectorAll('[data-tab]')].entries()){
+  const panel=$('tab-'+button.dataset.tab);
+  panel.setAttribute('role','tabpanel');
+  panel.setAttribute('aria-labelledby',button.id);
+  button.onclick=()=>switchTab(button.dataset.tab);
+  button.onkeydown=e=>{
+    const tabs=[...document.querySelectorAll('[data-tab]')];
+    let next;
+    if(e.key==='ArrowRight')next=(index+1)%3;
+    else if(e.key==='ArrowLeft')next=(index+2)%3;
+    else if(e.key==='Home')next=0;
+    else if(e.key==='End')next=2;
+    else return;
+    e.preventDefault();
+    tabs[next].click();
+    tabs[next].focus();
+  };
+}
 
 $('version').textContent=BUILD.frontend_version+' / '+BUILD.build_id;
 const columns=['schema_version','session_id','sequence','uptime_s','timestamp_unix','metric','entity','value','unit','kind','status'];
 let db=null,base='',secret='',session='',viewSession='',lastSequence=0,lastUptime=0,controller=null,generation=0,connected=false,trace={state:'idle'},latestProcesses=[],coverage=true,viewing=false,pendingGap=null,healthTimer=null;
 const compactMetrics=new Map(),compactEntities=new Map(),compactGroups=['system','process','trace'],compactStatuses=['ok','unsupported','permission_denied','parse_error','exited','stale','discontinuity'];
-function compactDictionary(d){for(const m of (d?.metrics||[]))compactMetrics.set(String(m[0]),{name:m[1],unit:m[2],kind:m[3]});for(const e of (d?.entities||[]))compactEntities.set(String(e[0]),e[1]);}
-function decodeCompactBatch(raw,env){compactDictionary(env?.dictionary);compactDictionary(raw[6]);const sid=env?.session_id||session,b={schema_version:1,session_id:sid,sequence:raw[0],uptime_s:raw[1],timestamp_unix:raw[2],group:compactGroups[raw[3]]||'system',complete:!!raw[4],diagnostics:[...(raw[5]||[])],samples:[],processes:[]};let missing=false;for(const r of(raw[7]||[])){const m=compactMetrics.get(String(r[0])),e=compactEntities.get(String(r[1]));if(m&&e!=null)b.samples.push({schema_version:1,session_id:sid,sequence:b.sequence,uptime_s:b.uptime_s,timestamp_unix:b.timestamp_unix,metric:m.name,entity:e,value:r[2],unit:m.unit,kind:m.kind,status:compactStatuses[r[3]]||'invalid'});else missing=true;}for(const p of(raw[8]||[])){const e=compactEntities.get(String(p[0]));if(e==null){missing=true;continue;}const info={identity:{pid:p[1],starttime_ticks:p[2]},name:p[3],state:p[4],uid:p[5],rss_bytes:p[6],threads:p[7],cpu_seconds:p[8],cpu_percent:p[9]};b.processes.push(info);const vals=[p[1],p[3],p[4],p[6],p[7],p[8],p[9]],names=['process.pid','process.name','process.state','process.rss_bytes','process.threads','process.cpu_seconds','process.cpu_usage'];for(let i=0;i<names.length;i++)if((p[10]&(1<<i))!==0){const m=[...compactMetrics.values()].find(x=>x.name===names[i]);if(m)b.samples.push({schema_version:1,session_id:sid,sequence:b.sequence,uptime_s:b.uptime_s,timestamp_unix:b.timestamp_unix,metric:names[i],entity:e??'',value:vals[i],unit:m.unit,kind:m.kind,status:compactStatuses[i===6?p[11]:0]});else missing=true;}}if(missing){b.complete=false;b.dictionary_missing=true;if(!b.diagnostics.includes('dictionary_missing'))b.diagnostics.push('dictionary_missing');}return b;}
-function decodeWire(obj){if(obj?.wire_schema!=='procface-compact-v1')return obj?.batches||[obj];return(obj.batches||[obj.batch]).filter(Boolean).map(x=>decodeCompactBatch(x,obj));}
+
+function compactDictionary(d){
+  for(const m of (d?.metrics||[]))compactMetrics.set(String(m[0]),{name:m[1],unit:m[2],kind:m[3]});
+  for(const e of (d?.entities||[]))compactEntities.set(String(e[0]),e[1]);
+}
+function decodeCompactBatch(raw,env){
+  compactDictionary(env?.dictionary);
+  compactDictionary(raw[6]);
+  const sid=env?.session_id||session;
+  const b={schema_version:1,session_id:sid,sequence:raw[0],uptime_s:raw[1],timestamp_unix:raw[2],group:compactGroups[raw[3]]||'system',complete:!!raw[4],diagnostics:[...(raw[5]||[])],samples:[],processes:[]};
+  let missing=false;
+  for(const r of(raw[7]||[])){
+    const m=compactMetrics.get(String(r[0])),e=compactEntities.get(String(r[1]));
+    if(m&&e!=null)b.samples.push({schema_version:1,session_id:sid,sequence:b.sequence,uptime_s:b.uptime_s,timestamp_unix:b.timestamp_unix,metric:m.name,entity:e,value:r[2],unit:m.unit,kind:m.kind,status:compactStatuses[r[3]]||'invalid'});
+    else missing=true;
+  }
+  for(const p of(raw[8]||[])){
+    const e=compactEntities.get(String(p[0]));
+    if(e==null){missing=true;continue;}
+    const info={identity:{pid:p[1],starttime_ticks:p[2]},name:p[3],state:p[4],uid:p[5],rss_bytes:p[6],threads:p[7],cpu_seconds:p[8],cpu_percent:p[9]};
+    b.processes.push(info);
+    const vals=[p[1],p[3],p[4],p[6],p[7],p[8],p[9]];
+    const names=['process.pid','process.name','process.state','process.rss_bytes','process.threads','process.cpu_seconds','process.cpu_usage'];
+    for(let i=0;i<names.length;i++)if((p[10]&(1<<i))!==0){
+      const m=[...compactMetrics.values()].find(x=>x.name===names[i]);
+      if(m)b.samples.push({schema_version:1,session_id:sid,sequence:b.sequence,uptime_s:b.uptime_s,timestamp_unix:b.timestamp_unix,metric:names[i],entity:e??'',value:vals[i],unit:m.unit,kind:m.kind,status:compactStatuses[i===6?p[11]:0]});
+      else missing=true;
+    }
+  }
+  if(missing){b.complete=false;b.dictionary_missing=true;if(!b.diagnostics.includes('dictionary_missing'))b.diagnostics.push('dictionary_missing');}
+  return b;
+}
+function decodeWire(obj){
+  if(obj?.wire_schema!=='procface-compact-v1')return obj?.batches||[obj];
+  return(obj.batches||[obj.batch]).filter(Boolean).map(x=>decodeCompactBatch(x,obj));
+}
+
 let points=new Map(),selected=[],memoryBatches=[],gaps=[],seen=new Set(),renderQueued=false,dbWarned=false,processSequence=0,traceSequence=0,viewGeneration=0;
 function message(text,bad=false){$('message').textContent=text;$('message').className=bad?'warn':'';}
 function bytes(n){if(n==null)return '—';for(const [d,u]of [[1073741824,'GiB'],[1048576,'MiB'],[1024,'KiB']])if(n>=d)return(n/d).toFixed(2)+' '+u;return n+' B';}
-function element(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(tag==='button'&&text!==undefined)e.setAttribute('aria-label',text);return e;}
-function parseJson(text){return JSON.parse(text.replace(/"(?:\\.|[^"\\])*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/g,token=>token[0]!=='"'&&/^-?\d+$/.test(token)&&!Number.isSafeInteger(Number(token))?'{"__pf_integer__":"'+token+'"}':token),(key,value)=>value&&typeof value==='object'&&Object.keys(value).length===1&&typeof value.__pf_integer__==='string'?BigInt(value.__pf_integer__):value);}
-function writeJson(value){if(typeof value==='bigint')return value.toString();if(value===null||typeof value!=='object')return JSON.stringify(value);if(Array.isArray(value))return '['+value.map(writeJson).join(',')+']';return '{'+Object.keys(value).map(k=>JSON.stringify(k)+':'+writeJson(value[k])).join(',')+'}';}
-function openDB(){return new Promise((resolve,reject)=>{let req;try{req=indexedDB.open('procface-history',1);}catch(e){reject(e);return;}req.onupgradeneeded=()=>{const d=req.result;const b=d.createObjectStore('batches',{keyPath:'key'});b.createIndex('session','session');const g=d.createObjectStore('gaps',{keyPath:'id'});g.createIndex('session','session');};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+function compactBytes(n){if(n==null)return '—';for(const [d,u]of [[1073741824,'G'],[1048576,'M'],[1024,'K']])if(n>=d)return(n/d).toFixed(1)+u;return n+'B';}
+function formatVal(v,unit){
+  if(v==null||!Number.isFinite(v))return '—';
+  if(unit==='bytes')return compactBytes(v);
+  if(unit==='bytes/second')return compactBytes(v)+'/s';
+  if(unit==='percent')return v.toFixed(2)+'%';
+  const a=Math.abs(v);
+  const num=a>=1000?v.toFixed(0):a>=10?v.toFixed(1):v.toFixed(2);
+  return unit&&unit!=='1'?num+' '+unit:num;
+}
+function element(tag,text){
+  const e=document.createElement(tag);
+  if(text!==undefined)e.textContent=text;
+  if(tag==='button'&&text!==undefined)e.setAttribute('aria-label',text);
+  return e;
+}
+function parseJson(text){
+  return JSON.parse(text.replace(/"(?:\\.|[^"\\])*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/g,token=>token[0]!=='"'&&/^-?\d+$/.test(token)&&!Number.isSafeInteger(Number(token))?'{"__pf_integer__":"'+token+'"}':token),(key,value)=>value&&typeof value==='object'&&Object.keys(value).length===1&&typeof value.__pf_integer__==='string'?BigInt(value.__pf_integer__):value);
+}
+function writeJson(value){
+  if(typeof value==='bigint')return value.toString();
+  if(value===null||typeof value!=='object')return JSON.stringify(value);
+  if(Array.isArray(value))return '['+value.map(writeJson).join(',')+']';
+  return '{'+Object.keys(value).map(k=>JSON.stringify(k)+':'+writeJson(value[k])).join(',')+'}';
+}
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    let req;
+    try{req=indexedDB.open('procface-history',1);}catch(e){reject(e);return;}
+    req.onupgradeneeded=()=>{
+      const d=req.result;
+      const b=d.createObjectStore('batches',{keyPath:'key'});b.createIndex('session','session');
+      const g=d.createObjectStore('gaps',{keyPath:'id'});g.createIndex('session','session');
+    };
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
 function txDone(tx){return new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
-async function save(store,value){if(!db)return;try{const tx=db.transaction(store,'readwrite');tx.objectStore(store).put(value);await txDone(tx);}catch(e){if(!dbWarned){message(t('浏览器历史保存失败（可能容量不足）：')+e.message,true);dbWarned=true;}$('historyState').textContent=t('历史保存失败');}}
-async function records(store,key){if(!db)return store==='batches'?memoryBatches.filter(b=>b.session===key):gaps.filter(g=>g.session===key);return new Promise((resolve,reject)=>{const req=db.transaction(store).objectStore(store).index('session').getAll(key);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
-async function refreshSessions(){if(!db)return;const keys=await new Promise((resolve,reject)=>{const req=db.transaction('batches').objectStore('batches').index('session').getAllKeys();req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});const sessions=new Set(keys.map(k=>String(k).slice(0,String(k).lastIndexOf('#'))));$('historySession').replaceChildren(new Option(t('实时会话'),''));for(const s of sessions)$('historySession').add(new Option(s,s));}
+async function save(store,value){
+  if(!db)return;
+  try{
+    const tx=db.transaction(store,'readwrite');
+    tx.objectStore(store).put(value);
+    await txDone(tx);
+  }catch(e){
+    if(!dbWarned){message(t('浏览器历史保存失败（可能容量不足）：')+e.message,true);dbWarned=true;}
+    $('historyState').textContent=t('历史保存失败');
+  }
+}
+async function records(store,key){
+  if(!db)return store==='batches'?memoryBatches.filter(b=>b.session===key):gaps.filter(g=>g.session===key);
+  return new Promise((resolve,reject)=>{
+    const req=db.transaction(store).objectStore(store).index('session').getAll(key);
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+async function refreshSessions(){
+  if(!db)return;
+  const keys=await new Promise((resolve,reject)=>{
+    const req=db.transaction('batches').objectStore('batches').index('session').getAllKeys();
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+  const sessions=new Set(keys.map(k=>String(k).slice(0,String(k).lastIndexOf('#'))));
+  $('historySession').replaceChildren(new Option(t('实时会话'),''));
+  for(const s of sessions)$('historySession').add(new Option(s,s));
+}
+
+function metricToken(metric){
+  const prefix=metric.split('.')[0];
+  if(prefix==='cpu'||prefix==='sched')return '--cpu';
+  if(prefix==='load'||prefix==='pressure')return '--load';
+  if(prefix==='memory'||prefix==='vm')return '--mem';
+  if(prefix==='disk'||prefix==='block')return '--disk';
+  if(prefix==='network')return '--net';
+  if(prefix==='interrupts'||prefix==='softirq'||prefix==='irq')return '--irq';
+  return '--accent';
+}
+let chartThemeCache=null,chartThemeDark=null;
+const chartColorSchemeMq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
+if(chartColorSchemeMq?.addEventListener)chartColorSchemeMq.addEventListener('change',()=>{chartThemeCache=null;queueRender();});
+function themeColors(force=false){
+  const dark=!!chartColorSchemeMq?.matches;
+  if(!force&&chartThemeCache&&chartThemeDark===dark)return chartThemeCache;
+  const s=getComputedStyle(document.documentElement);
+  const g=k=>s.getPropertyValue(k).trim();
+  chartThemeDark=dark;
+  chartThemeCache={
+    dark,
+    surface:g('--surface'),text:g('--text'),dim:g('--text-dim'),mute:g('--text-mute'),
+    hairline:g('--hairline'),hairlineStrong:g('--hairline-strong'),
+    gapFill:g('--gap-fill'),gapStripe:g('--gap-stripe'),
+    warn:g('--warn'),err:g('--err'),
+    gridLine:dark?'rgba(230,237,243,0.09)':'rgba(15,23,42,0.08)',
+    axisLine:dark?'rgba(110,127,145,0.45)':'rgba(100,116,139,0.45)',
+    crosshair:dark?'rgba(148,163,184,0.55)':'rgba(71,85,105,0.55)',
+    fillAlpha:dark?0.16:0.14,
+    cpu:g('--cpu'),cpuText:g('--cpu-text'),load:g('--load'),mem:g('--mem'),disk:g('--disk'),net:g('--net'),irq:g('--irq'),accent:g('--accent')
+  };
+  return chartThemeCache;
+}
+function metricColor(metric,pal){
+  const tok=metricToken(metric);
+  if(tok==='--cpu')return pal.cpu;
+  if(tok==='--load')return pal.load;
+  if(tok==='--mem')return pal.mem;
+  if(tok==='--disk')return pal.disk;
+  if(tok==='--net')return pal.net;
+  if(tok==='--irq')return pal.irq;
+  return pal.accent;
+}
+function metricTextColor(metric,pal){
+  return metricToken(metric)==='--cpu'?(pal.cpuText||pal.accent):metricColor(metric,pal);
+}
+
 const chartGroups=new Map();
-function chartContainer(key){const prefix=key.split('.')[0];if(prefix==='process'||prefix==='trace')return $('traceCharts');const names=language==='en'?{cpu:'CPU',load:'Load',memory:'Memory',vm:'Memory',disk:'Disk',network:'Network',pressure:'Pressure',interrupts:'Interrupts',softirq:'Soft IRQ'}:{cpu:'CPU',load:t('负载'),memory:t('内存'),vm:t('内存'),disk:t('磁盘'),network:t('网络'),pressure:t('压力'),interrupts:t('中断'),softirq:t('软中断')};const name=names[prefix]||(language==='en'?'Other':t('其他')),group=prefix==='vm'?'memory':names[prefix]?prefix:'other';if(!chartGroups.has(group)){const section=element('section'),grid=element('div');section.className='chart-group';grid.className='charts';section.append(element('h2',name),grid);chartGroups.set(group,grid);$('charts').append(section);}return chartGroups.get(group);}
+function chartContainer(key){
+  const prefix=key.split('.')[0];
+  if(prefix==='process'||prefix==='trace')return $('traceCharts');
+  const names=language==='en'
+    ?{cpu:'CPU',load:'Load',memory:'Memory',vm:'Memory',disk:'Disk',network:'Network',pressure:'Pressure',interrupts:'Interrupts',softirq:'Soft IRQ'}
+    :{cpu:'CPU',load:t('负载'),memory:t('内存'),vm:t('内存'),disk:t('磁盘'),network:t('网络'),pressure:t('压力'),interrupts:t('中断'),softirq:t('软中断')};
+  const name=names[prefix]||(language==='en'?'Other':t('其他'));
+  const group=prefix==='vm'?'memory':names[prefix]?prefix:'other';
+  if(!chartGroups.has(group)){
+    const section=element('section'),grid=element('div');
+    section.className='chart-group';
+    section.style.setProperty('--group-color','var('+metricToken(key)+')');
+    grid.className='charts';
+    section.append(element('h2',name),grid);
+    chartGroups.set(group,grid);
+    $('charts').append(section);
+  }
+  return chartGroups.get(group);
+}
+
 const chartNodes=new Map(),processNodes=new Map(),traceNodes=new Map(),autoMetrics=new Set();
 const defaultMetrics=new Set(['cpu.usage','load.1m','load.5m','load.15m','memory.usage','memory.available_bytes','memory.free_bytes','network.rx_bytes_per_second','network.tx_bytes_per_second','disk.read_bytes_per_second','disk.write_bytes_per_second','pressure.some.avg10','pressure.full.avg10']);
-function resetView(){chartGroups.clear();$('traceCharts').replaceChildren();chartNodes.clear();processNodes.clear();traceNodes.clear();autoMetrics.clear();$('processes').replaceChildren();viewGeneration++;points=new Map();selected=[];latestProcesses=[];coverage=true;processSequence=0;traceSequence=0;$('traceFields').replaceChildren();$('charts').replaceChildren();$('metric').replaceChildren();}
-function queueRender(){if(!renderQueued){renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;render();});}}
-function plotBatch(b){for(const s of b.samples){if(typeof s.value!=='number'&&typeof s.value!=='bigint'&&s.value!==null)continue;const key=s.metric+'|'+s.entity;if(!points.has(key)){if(points.size===0)$('metric').replaceChildren();points.set(key,[]);$('metric').add(new Option(s.metric+' · '+s.entity,key));}const list=points.get(key);if(!list.some(p=>p.sequence===s.sequence)){list.push({x:s.uptime_s,y:s.status==='ok'&&s.value!==null?Number(s.value):null,unit:s.unit,sequence:s.sequence});list.sort((a,b)=>a.x-b.x||a.sequence-b.sequence);if(list.length>600)list.shift();}if((defaultMetrics.has(s.metric)&&(s.metric!=='cpu.usage'||s.entity==='cpu')||b.group==='trace'&&['process.cpu_usage','process.rss_bytes','process.io.read_bytes_per_second','process.io.write_bytes_per_second'].includes(s.metric))&&!autoMetrics.has(key)){autoMetrics.add(key);selected.push(key);}}
-if(b.group==='process'&&b.sequence>processSequence){processSequence=b.sequence;latestProcesses=b.processes;coverage=b.complete;}
-if(b.group==='trace'&&b.sequence>traceSequence){traceSequence=b.sequence;renderTraceFields(b);}queueRender();}
-function requireConnection(id){if(id!==generation)throw new DOMException(t('连接已更换'),'AbortError');}
-async function ingest(b,id=generation){requireConnection(id);if(!b||b.session_id!==session)return;if(b.dictionary_missing){beginGap();}const key=base+'|'+b.session_id+'#'+b.sequence;if(seen.has(key))return;seen.add(key);if(seen.size>8192)seen.delete(seen.values().next().value);lastSequence=Math.max(lastSequence,b.sequence);lastUptime=Math.max(lastUptime,b.uptime_s);$('uptimeState').textContent=t('uptime')+lastUptime.toFixed(2)+' s';const stored={key,session:base+'|'+b.session_id,batch:b};memoryBatches.push(stored);if(memoryBatches.length>2048)memoryBatches.shift();await save('batches',stored);requireConnection(id);if(!viewing&&stored.session===viewSession)plotBatch(b);}
-function gapCrosses(a,b){return gaps.some(g=>g.session===viewSession&&!g.recovered&&g.from_uptime<=b&&(g.to_uptime==null||g.to_uptime>=a));}
-function draw(canvas,key){const ctx=canvas.getContext('2d');const ratio=devicePixelRatio||1,w=Math.max(canvas.clientWidth,280),h=160;if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);}ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);const list=points.get(key)||[];const values=list.filter(p=>p.y!==null&&Number.isFinite(p.y));ctx.font='11px monospace';ctx.fillStyle=getComputedStyle(document.body).color;if(!values.length){ctx.fillText(language==='en'?'Waiting for valid samples':t('等待有效样本'),10,30);return;}const xmax=list.at(-1).x,xmin=list[0].x,xspan=Math.max(1,xmax-xmin);const ymin=Math.min(0,...values.map(p=>p.y)),ymax=Math.max(...values.map(p=>p.y),ymin+1);const x=v=>38+(v-xmin)/xspan*(w-48),y=v=>h-24-(v-ymin)/(ymax-ymin)*(h-42);
-ctx.fillText(ymax.toPrecision(4)+' '+values.at(-1).unit,5,12);ctx.fillText(xmin.toFixed(1)+'s',38,h-5);ctx.fillText(xmax.toFixed(1)+'s',w-75,h-5);ctx.strokeStyle='#9995';ctx.beginPath();ctx.moveTo(38,18);ctx.lineTo(38,h-24);ctx.lineTo(w-10,h-24);ctx.stroke();
-for(const g of gaps){if(g.session!==viewSession||g.recovered)continue;const a=Math.max(xmin,g.from_uptime),b=Math.min(xmax,g.to_uptime??xmax);if(b>=a){ctx.fillStyle='#cb503b22';ctx.fillRect(x(a),18,Math.max(2,x(b)-x(a)),h-42);}}
-ctx.strokeStyle='#2582c5';ctx.lineWidth=1.5;ctx.beginPath();let prev=null;for(const p of list){if(p.y==null){prev=null;continue;}if(!prev||gapCrosses(prev.x,p.x))ctx.moveTo(x(p.x),y(p.y));else ctx.lineTo(x(p.x),y(p.y));prev=p;}ctx.stroke();if(values.length===1){ctx.fillStyle='#2582c5';ctx.beginPath();ctx.arc(x(values[0].x),y(values[0].y),2,0,Math.PI*2);ctx.fill();}}
-function render(){for(const [key,card]of chartNodes)if(!selected.includes(key)){card.remove();chartNodes.delete(key);}for(const key of selected){let card=chartNodes.get(key);if(!card){card=element('article');card.className='chart';const header=element('header');header.append(element('span',key.replace('|',' · ')));const actions=element('span'),download=element('button','PNG'),close=element('button','x');const canvas=element('canvas');canvas.setAttribute('aria-label',key+t(' 时间序列'));download.onclick=()=>canvas.toBlob(blob=>downloadBlob(blob,key.replace(/[^a-z0-9.-]/gi,'_')+'.png'));close.onclick=()=>{selected=selected.filter(k=>k!==key);queueRender();};actions.append(download,close);header.append(actions);card.append(header,canvas);chartNodes.set(key,card);chartContainer(key).append(card);}if(card.closest('.chart-panel.active'))draw(card.querySelector('canvas'),key);}
-const query=$('search').value.toLowerCase(),sort=$('sort').value,limit=Number($('top').value);let rows=latestProcesses.filter(p=>String(p.identity.pid).includes(query)||p.name.toLowerCase().includes(query));rows.sort((a,b)=>sort==='memory'?b.rss_bytes-a.rss_bytes:sort==='pid'?a.identity.pid-b.identity.pid:(b.cpu_percent??-1)-(a.cpu_percent??-1));const total=rows.length;if(limit)rows=rows.slice(0,limit);$('processState').textContent=rows.length+'/'+total+(language==='en'?' processes':t(' 个进程'))+(coverage?'':(language==='en'?' · incomplete/skipped':t(' · 本轮覆盖不足/跳过')));const body=$('processes');const active=new Set();for(const [index,p]of rows.entries()){const key=p.identity.pid+':'+p.identity.starttime_ticks;active.add(key);let row=processNodes.get(key);if(!row){row=element('tr');for(let i=0;i<6;i++)row.append(element('td'));const td=element('td'),button=element('button',language==='en'?'Select Trace':t('选择 Trace'));button.onclick=()=>{$('pid').value=p.identity.pid;switchTab('trace');};td.append(button);row.append(td);processNodes.set(key,row);}const values=[p.identity.pid,p.name,p.state,p.cpu_percent==null?'—':p.cpu_percent.toFixed(2),bytes(p.rss_bytes),p.threads];values.forEach((v,i)=>{if(row.cells[i].textContent!==String(v))row.cells[i].textContent=String(v);});if(body.children[index]!==row)body.insertBefore(row,body.children[index]||null);}for(const [key,row]of processNodes)if(!active.has(key)){row.remove();processNodes.delete(key);}const gapCount=gaps.filter(g=>g.session===viewSession&&!g.recovered).length;$('gapState').textContent=gapCount+(language==='en'?' unrecovered gaps':t(' 个未补齐断链区间'));$('gapState').className=gapCount?'warn':'muted';}
-function traceGroup(metric){const g=language==='en'?['State','Memory','Scheduling','I/O','FD','Threads','Raw procfs']:[t('状态'),t('内存'),t('调度'),'I/O','FD',t('线程'),t('原始 procfs')];if(metric.startsWith('process.status.'))return g[0];if(metric.startsWith('process.memory.'))return g[1];if(metric.startsWith('process.sched.'))return g[2];if(metric.startsWith('process.io.'))return g[3];if(metric.startsWith('process.fd'))return g[4];if(metric.startsWith('trace.thread.'))return g[5];return g[6];}
-function renderTraceFields(batch){const active=new Set();for(const s of batch.samples.filter(s=>s.metric.startsWith('trace.')||s.metric.startsWith('process.'))){const key=s.metric+'|'+s.entity;active.add(key);let d=traceNodes.get(key);if(!d){d=element('details');d.append(element('summary'),element('pre'));traceNodes.set(key,d);$('traceFields').append(d);}const title=traceGroup(s.metric)+' · '+s.metric+' · '+s.entity+' · '+s.status,value=s.value==null?'—':typeof s.value==='object'?writeJson(s.value):String(s.value);if(d.firstChild.textContent!==title)d.firstChild.textContent=title;if(d.lastChild.textContent!==value)d.lastChild.textContent=value;}for(const [key,d]of traceNodes)if(!active.has(key)){d.remove();traceNodes.delete(key);}}function showTrace(value){trace=value;const pid=value.options?.pid;$('traceState').textContent=value.state+(pid?' · PID '+pid:'')+(value.identity?t(' · 启动标识 ')+value.identity.starttime_ticks:'')+(value.error?' · '+value.error:'');$('startTrace').disabled=!connected||['running','stopping'].includes(value.state);$('stopTrace').disabled=!connected||!['running','stopping'].includes(value.state);}
-async function api(path,options={},signal=controller?.signal){const response=await fetch(base+path,{...options,headers:{'Authorization':'Bearer '+secret,...(options.body?{'Content-Type':'application/json'}:{}),...options.headers},signal,cache:'no-store'});if(!response.ok){let value;try{value=await response.json();}catch{}throw new Error((value?.error||'HTTP '+response.status)+(value?.recommended_frontend_version?t('；推荐前端 ')+value.recommended_frontend_version:''));}return response;}
-function gapId(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');}
-function showPerformance(value){const sampling=value.performance?.sampling;if(!sampling){$('performanceState').textContent=t('performance')+(language==='en'?'unsupported':t('不支持'));$('performanceState').className='muted';return;}const active=Object.entries(sampling).filter(([,s])=>s.last_sample_us!=null);const delayed=active.some(([,s])=>s.last_sample_us>s.budget_us),notSaved=!!value.history_not_saved,status=value.status|| (delayed||notSaved?'degraded':'ok');const spans=Object.entries(value.performance.windows||{}).map(([name,w])=>name+' '+(w.span_seconds==null?'—':Number(w.span_seconds).toFixed(1)+'s')).join(' / ');const times=active.map(([name,s])=>name+' '+(Number(s.last_sample_us)/1000).toFixed(1)+' ms').join(' / ');$('performanceState').textContent=t('performance')+status+(notSaved?' · '+(language==='en'?'live received, history not saved':t('实时已接收、历史未保存')):'')+' · '+times+' · '+(language==='en'?'cache ':t('缓存 '))+bytes(Number(value.memory_bytes||0)+Number(value.trace_memory_bytes||0))+' · '+(language==='en'?'window span ':t('窗口跨度 '))+(spans||'—');$('performanceState').className=status==='ok'?'muted':'warn';}
-async function refreshHealth(id,signal){try{const value=await(await api('/api/v1/health',{},signal)).json();requireConnection(id);if(signal.aborted)return;showPerformance(value);}catch{if(id===generation&&!signal.aborted)$('performanceState').textContent=t('性能：暂不可用');}finally{if(id===generation&&connected&&!signal.aborted)healthTimer=setTimeout(()=>refreshHealth(id,signal),5000);}}
-function beginGap(){if(pendingGap)return;pendingGap={id:base+'|'+session+'#gap#'+gapId(),session:base+'|'+session,from_sequence:lastSequence,to_sequence:null,from_uptime:lastUptime,to_uptime:null,start_wall:Date.now(),end_wall:null,recovered:false};gaps.push(pendingGap);save('gaps',pendingGap);queueRender();}
-async function recover(id,through=0,throughUptime=lastUptime){requireConnection(id);let after=lastSequence,expected=after+1,complete=true,gapEndSequence=null,gapEndUptime=null;for(let page=0;page<100;page++){const result=parseJson(await(await api('/api/v1/series?wire=compact&after='+after+'&limit=1000')).text());requireConnection(id);if(result.session_id&&result.session_id!==session)throw new Error(t('daemon 会话已更换'));if(result.history_gap){beginGap();complete=false;}for(const b of decodeWire(result)){if(b.sequence>expected){beginGap();complete=false;gapEndSequence=b.sequence-1;gapEndUptime=b.uptime_s;}expected=Math.max(expected,b.sequence+1);if(b.dictionary_missing){beginGap();complete=false;gapEndSequence=b.sequence;gapEndUptime=b.uptime_s;continue;}await ingest(b,id);}if(!result.has_more)break;const next=result.next_after;if(next==null||next<=after){complete=false;break;}after=next;if(page===99)complete=false;}
-requireConnection(id);if(lastSequence<through){complete=false;gapEndSequence=through;gapEndUptime=throughUptime;}if(pendingGap){const gap=pendingGap;gap.to_sequence=gapEndSequence??Math.max(lastSequence,through);gap.to_uptime=gapEndUptime??Math.max(lastUptime,throughUptime);gap.end_wall=Date.now();gap.recovered=complete;document.getElementById("recoveryState").textContent=t('recovery')+(complete?(language==='en'?'complete':t('已补齐')):(language==='en'?'incomplete (window missing)':t('incomplete（窗口缺失）')));pendingGap=null;await save('gaps',gap);requireConnection(id);queueRender();}}
-async function consume(response,signal,id){const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';try{while(!signal.aborted){const {value,done}=await reader.read();requireConnection(id);if(done)throw new Error(t('实时流已关闭'));buffer+=decoder.decode(value,{stream:true});if(buffer.length>16*1024*1024)throw new Error(t('实时事件超过前端大小上限'));let end;while((end=buffer.indexOf('\n\n'))>=0){const packet=buffer.slice(0,end);buffer=buffer.slice(end+2);const lines=packet.split('\n');const type=lines.find(l=>l.startsWith('event:'))?.slice(6).trim();const data=lines.filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trimStart()).join('\n');if(!data)continue;const obj=parseJson(data);if(obj.session_id&&obj.session_id!==session)throw new Error(t('daemon 会话已更换'));if(type==='sample'){const batch=decodeWire(obj)[0];if(batch.dictionary_missing){beginGap();await recover(id,batch.sequence,batch.uptime_s);continue;}if(batch.sequence>lastSequence+1){beginGap();await recover(id,batch.sequence-1,batch.uptime_s);}await ingest(batch,id);}else if(type==='heartbeat'&&obj.sequence>lastSequence){beginGap();await recover(id,obj.sequence);}else if(type==='trace')showTrace(obj);else if(type==='error')throw new Error(obj.error);}}}finally{await reader.cancel().catch(()=>{});}}
-async function connectionLoop(id){while(id===generation){controller=new AbortController();try{
-const cap=await(await api('/api/v1/capabilities')).json();if(id!==generation)return;if(cap.api_version<BUILD.api_compatibility.min||cap.api_version>BUILD.api_compatibility.max)throw new Error(t('API 不兼容；推荐前端 ')+cap.recommended_frontend_version);
-if(cap.wire_schema!==BUILD.wire_schema)throw new Error(t('线格式不兼容；推荐前端 ')+cap.recommended_frontend_version);
-const accepted=await(await api('/api/v1/frontend/handshake',{method:'POST',body:JSON.stringify(BUILD)})).json();
-if(accepted.accepted!==true||accepted.wire_schema!==BUILD.wire_schema)throw new Error(t('建链线格式不兼容；推荐前端 ')+accepted.recommended_frontend_version);
-if(id!==generation)return;const newSession=String(cap.session_id);if(session!==newSession){if(pendingGap){const gap=pendingGap;gap.end_wall=Date.now();pendingGap=null;await save('gaps',gap);requireConnection(id);}session=newSession;document.getElementById("recoveryState").textContent=t('recovery')+'—';lastSequence=0;lastUptime=0;seen.clear();compactMetrics.clear();compactEntities.clear();if(!viewing){resetView();viewSession=base+'|'+session;}}
-$('debug').hidden=!BUILD.development;$('sensitiveLabel').hidden=!cap.sensitive_enabled;const response=await api('/api/v1/stream?wire=compact');requireConnection(id);const signal=controller.signal;connected=true;$('connectionConfig').open=false;$('device').textContent=t('device')+base;$('intervalState').textContent=t('samplingInterval')+(cap.sampling_interval_s??'—')+' s';$('connection').textContent=t('connected');message('');const state=await(await api('/api/v1/trace')).json();requireConnection(id);showTrace(state);clearTimeout(healthTimer);void refreshHealth(id,signal);await recover(id);await consume(response,signal,id);
-}catch(e){if(id!==generation)return;controller?.abort();clearTimeout(healthTimer);connected=false;$('connection').textContent=t('connectionLost');showTrace(trace);message(e.message+t('\n请检查地址、token、来源配置和浏览器本地网络权限。'),true);
-if(session&&!pendingGap){pendingGap={id:base+'|'+session+'#gap#'+gapId(),session:base+'|'+session,from_sequence:lastSequence,to_sequence:null,from_uptime:lastUptime,to_uptime:null,start_wall:Date.now(),end_wall:null,recovered:false};gaps.push(pendingGap);await save('gaps',pendingGap);queueRender();}
-if(/invalid_token|signature|unsigned_frontend|incompatible|不兼容|declaration/i.test(e.message)){stopConnection();return;}await new Promise(r=>setTimeout(r,2000));}}
+
+function resetView(){
+  chartGroups.clear();
+  $('traceCharts').replaceChildren();
+  chartNodes.clear();
+  processNodes.clear();
+  traceNodes.clear();
+  autoMetrics.clear();
+  $('processes').replaceChildren();
+  viewGeneration++;
+  points=new Map();
+  selected=[];
+  latestProcesses=[];
+  coverage=true;
+  processSequence=0;
+  traceSequence=0;
+  $('traceFields').replaceChildren();
+  $('charts').replaceChildren();
+  $('metric').replaceChildren();
 }
-function stopConnection(){clearTimeout(healthTimer);healthTimer=null; $('connectionConfig').open=true;if(session&&connected&&!pendingGap){pendingGap={id:base+'|'+session+'#gap#'+gapId(),session:base+'|'+session,from_sequence:lastSequence,to_sequence:null,from_uptime:lastUptime,to_uptime:null,start_wall:Date.now(),end_wall:null,recovered:false};gaps.push(pendingGap);save('gaps',pendingGap);queueRender();}generation++;controller?.abort();controller=null;connected=false;$('connection').textContent=t('connectionClosed');$('connect').disabled=false;$('disconnect').disabled=true;showTrace(trace);}
-$('connectForm').onsubmit=e=>{e.preventDefault();stopConnection();let url;try{url=new URL($('address').value.includes('://')?$('address').value:'http://'+$('address').value);if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash||(url.pathname!=='/'&&url.pathname!==''))throw new Error();}catch{message(t('请输入不含路径或凭据的 http(s) daemon 地址'),true);return;}if(base!==url.origin){if(pendingGap){pendingGap.end_wall=Date.now();save('gaps',pendingGap);pendingGap=null;}session='';lastSequence=0;lastUptime=0;}base=url.origin;secret=$('token').value;viewing=false;viewSession=base+'|'+session;resetView();for(const record of memoryBatches.filter(r=>r.session===viewSession))plotBatch(record.batch);$('connect').disabled=true;$('disconnect').disabled=false;connectionLoop(++generation);};$('disconnect').onclick=stopConnection;
-$('startTrace').onclick=async()=>{const active=generation;try{const value=await(await api('/api/v1/trace',{method:'POST',body:JSON.stringify({pid:Number($('pid').value),interval:Number($('traceInterval').value),extended:true,threads:$('threads').checked,sensitive:$('sensitive').checked})})).json();requireConnection(active);showTrace(value);}catch(e){if(active===generation)message(e.message,true);}};
-$('stopTrace').onclick=async()=>{const active=generation;try{const result=await(await api('/api/v1/trace',{method:'DELETE'})).json();requireConnection(active);showTrace(result);while(active===generation&&connected&&trace.state==='stopping'){await new Promise(r=>setTimeout(r,200));if(active!==generation)return;const result=await(await api('/api/v1/trace')).json();requireConnection(active);showTrace(result);}}catch(e){if(active===generation)message(e.message,true);}};
+function queueRender(){if(!renderQueued){renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;render();});}}
+
+function plotBatch(b){
+  for(const s of b.samples){
+    if(typeof s.value!=='number'&&typeof s.value!=='bigint'&&s.value!==null)continue;
+    const key=s.metric+'|'+s.entity;
+    if(!points.has(key)){
+      if(points.size===0)$('metric').replaceChildren();
+      points.set(key,[]);
+      $('metric').add(new Option(s.metric+' · '+s.entity,key));
+    }
+    const list=points.get(key);
+    const pt={x:s.uptime_s,y:s.status==='ok'&&s.value!==null?Number(s.value):null,unit:s.unit,status:s.status,sequence:s.sequence,ts:s.timestamp_unix};
+    const last=list.at(-1);
+    if(!last||(s.sequence>last.sequence&&s.uptime_s>=last.x)){
+      list.push(pt);
+      if(list.length>600)list.shift();
+    }else if(!list.some(p=>p.sequence===s.sequence)){
+      list.push(pt);
+      list.sort((a,b)=>a.x-b.x||a.sequence-b.sequence);
+      if(list.length>600)list.shift();
+    }
+    if((defaultMetrics.has(s.metric)&&(s.metric!=='cpu.usage'||s.entity==='cpu')||b.group==='trace'&&['process.cpu_usage','process.rss_bytes','process.io.read_bytes_per_second','process.io.write_bytes_per_second'].includes(s.metric))&&!autoMetrics.has(key)){
+      autoMetrics.add(key);
+      selected.push(key);
+    }
+  }
+  if(b.group==='process'&&b.sequence>processSequence){processSequence=b.sequence;latestProcesses=b.processes;coverage=b.complete;}
+  if(b.group==='trace'&&b.sequence>traceSequence){traceSequence=b.sequence;renderTraceFields(b);}
+  queueRender();
+}
+
+function requireConnection(id){if(id!==generation)throw new DOMException(t('连接已更换'),'AbortError');}
+
+async function ingest(b,id=generation){
+  requireConnection(id);
+  if(!b||b.session_id!==session)return;
+  if(b.dictionary_missing){beginGap();}
+  const key=base+'|'+b.session_id+'#'+b.sequence;
+  if(seen.has(key))return;
+  seen.add(key);
+  if(seen.size>8192)seen.delete(seen.values().next().value);
+  lastSequence=Math.max(lastSequence,b.sequence);
+  lastUptime=Math.max(lastUptime,b.uptime_s);
+  $('uptimeState').textContent=t('uptime')+lastUptime.toFixed(2)+' s';
+  const stored={key,session:base+'|'+b.session_id,batch:b};
+  memoryBatches.push(stored);
+  if(memoryBatches.length>2048)memoryBatches.shift();
+  await save('batches',stored);
+  requireConnection(id);
+  if(!viewing&&stored.session===viewSession)plotBatch(b);
+}
+
+function gapCrosses(a,b){return gaps.some(g=>g.session===viewSession&&!g.recovered&&g.from_uptime<=b&&(g.to_uptime==null||g.to_uptime>=a));}
+
+const CHART_LOG_KNEE_S=10;
+const CHART_LOG_CANDIDATES=[5,10,15,20,30,45,60,120,180,300,600,900,1800,3600];
+const CHART_THRESHOLD_METRICS=new Set(['cpu.usage','memory.usage','memory.swap_usage']);
+function snapPx(v,ratio){return(Math.round(v*ratio)+0.5)/ratio;}
+function niceStepNum(raw){
+  if(!(raw>0)||!Number.isFinite(raw))return 1;
+  const exp=Math.floor(Math.log10(raw));
+  const pow=10**exp;
+  const frac=raw/pow;
+  let nice=10;
+  if(frac<=1)nice=1;
+  else if(frac<=2)nice=2;
+  else if(frac<=2.5)nice=2.5;
+  else if(frac<=5)nice=5;
+  return nice*pow;
+}
+function fmtTickPlain(v,step){
+  if(Math.abs(v)<1e-12)return '0';
+  const a=Math.abs(v);
+  if(a>=1000){
+    const div=a>=1e6?1e6:1e3,suf=a>=1e6?'M':'k';
+    const scaled=v/div;
+    return(Math.abs(scaled)>=10||Number.isInteger(scaled)?scaled.toFixed(0):scaled.toFixed(1))+suf;
+  }
+  const absStep=Math.abs(step||v);
+  const dec=absStep>=1?0:absStep>=0.1?1:2;
+  return Number(v.toFixed(dec)).toString();
+}
+function chartYScale(minRaw,maxRaw,unit,tickCount){
+  if((unit==='percent'||unit==='%')&&minRaw>=0&&maxRaw<=100){
+    const caps=[15,30,60,75,100];
+    const ymax=caps.find(c=>c>=Math.max(maxRaw,1))??100;
+    const ticks=ymax===100?[0,50,100]:[0,ymax/3,ymax*2/3,ymax];
+    return{ymin:0,ymax,ticks:ticks.map((v,i)=>({v,label:fmtTickPlain(v,ticks[1])+(i===ticks.length-1?'%':'')}))};
+  }
+  let scaleDiv=1,scaleSuffix='';
+  if(unit==='bytes'||unit==='bytes/second'){
+    const mag=Math.max(Math.abs(minRaw),Math.abs(maxRaw),1);
+    for(const [d,u]of [[1073741824,'G'],[1048576,'M'],[1024,'K'],[1,'B']])if(mag>=d){scaleDiv=d;scaleSuffix=u+(unit==='bytes/second'?'/s':'');break;}
+  }else if(unit&&unit!=='1'){
+    scaleSuffix=unit==='tasks'||unit==='threads'||unit==='seconds'||unit==='ms'?' '+unit:'';
+  }
+  const sMin=minRaw/scaleDiv,sMax=maxRaw/scaleDiv;
+  let span=sMax-sMin;
+  if(!(span>0))span=Math.max(1,Math.abs(sMax)*0.2);
+  let lo=sMin,hi=sMax;
+  if(lo===hi){lo-=span*0.5;hi+=span*0.5;}
+  const step=niceStepNum(span/Math.max(1,tickCount-1));
+  let yminS=Math.floor(lo/step)*step;
+  if(minRaw>=0&&yminS<0)yminS=0;
+  let ymaxS=Math.ceil(hi/step)*step;
+  if(ymaxS<=yminS)ymaxS=yminS+step*(tickCount-1);
+  const ticks=[];
+  const count=Math.max(2,Math.round((ymaxS-yminS)/step)+1);
+  const actualStep=(ymaxS-yminS)/(count-1);
+  for(let i=0;i<count;i++){
+    const sv=yminS+i*actualStep;
+    ticks.push({v:sv*scaleDiv,label:fmtTickPlain(sv,actualStep)+(i===count-1?scaleSuffix:'')});
+  }
+  return{ymin:yminS*scaleDiv,ymax:ymaxS*scaleDiv,ticks};
+}
+function fmtRelSec(sec){
+  if(sec<=0.05)return '0s';
+  if(sec<60)return '-'+(sec<5&&!Number.isInteger(sec)?sec.toFixed(1):Math.round(sec))+'s';
+  const m=sec/60;
+  return '-'+(Math.abs(m-Math.round(m))<0.05?Math.round(m):m.toFixed(1))+'m';
+}
+function buildLogXTicks(xspan,x0,x1,plotW,k){
+  const denom=Math.log1p(xspan/k);
+  const toX=t=>x1-(Math.log1p(Math.max(0,t)/k)/denom)*plotW;
+  const ticks=[{px:x1,label:'0s',align:'right'}];
+  let prevPx=x1;
+  for(const c of CHART_LOG_CANDIDATES){
+    if(c>=xspan*0.92||ticks.length>=4)break;
+    const px=toX(c);
+    if(prevPx-px>=46&&px-x0>=48){
+      ticks.push({px,label:fmtRelSec(c),align:'center'});
+      prevPx=px;
+    }
+  }
+  ticks.push({px:x0,label:fmtRelSec(xspan),align:'left'});
+  return ticks.reverse();
+}
+function downsampleMinMax(seg){
+  const buckets=[];
+  let curCol=null,first=null,minPt=null,maxPt=null,last=null;
+  const flush=()=>{
+    if(!first)return;
+    const picked=new Map();
+    picked.set(first[2],first);
+    picked.set(minPt[2],minPt);
+    picked.set(maxPt[2],maxPt);
+    picked.set(last[2],last);
+    const ordered=[...picked.values()].sort((a,b)=>a[2]-b[2]);
+    for(const pt of ordered)buckets.push(pt);
+  };
+  for(let i=0;i<seg.length;i++){
+    const pt=[seg[i][0],seg[i][1],i];
+    const col=Math.floor(pt[0]);
+    if(col!==curCol){
+      flush();
+      curCol=col;first=pt;minPt=pt;maxPt=pt;last=pt;
+    }else{
+      if(pt[1]<minPt[1])minPt=pt;
+      if(pt[1]>maxPt[1])maxPt=pt;
+      last=pt;
+    }
+  }
+  flush();
+  return buckets;
+}
+function nearestSampleByX(list,targetX){
+  let lo=0,hi=list.length-1;
+  while(lo<hi){
+    const mid=(lo+hi)>>1;
+    if(list[mid].x<targetX)lo=mid+1;
+    else hi=mid;
+  }
+  if(lo>0&&Math.abs(list[lo-1].x-targetX)<=Math.abs(list[lo].x-targetX))return lo-1;
+  return lo;
+}
+function fmtClockOrRel(pt,xmax){
+  const age=Math.max(0,xmax-pt.x);
+  const rel=fmtRelSec(age);
+  if(pt.ts!=null&&Number.isFinite(Number(pt.ts))){
+    const d=new Date(Number(pt.ts)*1000);
+    const pad=n=>String(n).padStart(2,'0');
+    return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+' · '+rel;
+  }
+  return pt.x.toFixed(1)+'s · '+rel;
+}
+function clearCardHover(card){
+  card._hoverSeq=null;
+  if(card._tooltip)card._tooltip.style.display='none';
+}
+function bindChartPointer(card,canvas,key){
+  const inspect=(clientX,clientY,isTouch)=>{
+    const plot=card._plot;
+    if(!plot||!plot.list.length)return;
+    const rect=canvas.getBoundingClientRect();
+    const px=clientX-rect.left,py=clientY-rect.top;
+    if(px<plot.x0||px>plot.x1||py<plot.y0||py>plot.y1){
+      if(!isTouch&&card._hoverSeq!=null){clearCardHover(card);draw(card,key,themeColors());}
+      return;
+    }
+    const u=Math.min(1,Math.max(0,(plot.x1-px)/plot.plotW));
+    const age=plot.k*Math.expm1(u*plot.logDenom);
+    const idx=nearestSampleByX(plot.list,plot.xmax-age);
+    const seq=plot.list[idx]?.sequence??null;
+    if(isTouch&&card._hoverSeq===seq){
+      clearCardHover(card);
+    }else{
+      card._hoverSeq=seq;
+    }
+    draw(card,key,themeColors());
+  };
+  canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')inspect(e.clientX,e.clientY,false);});
+  canvas.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'&&card._hoverSeq!=null){clearCardHover(card);draw(card,key,themeColors());}});
+  canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')inspect(e.clientX,e.clientY,true);});
+}
+
+function draw(card,key,pal){
+  const canvas=card.querySelector('canvas');
+  const minmaxEl=card.querySelector('.chart-minmax');
+  const curEl=card.querySelector('.chart-cur');
+  const ttEl=card._tooltip;
+  const ctx=canvas.getContext('2d');
+  const ratio=devicePixelRatio||1,w=Math.max(canvas.clientWidth,220),h=102;
+  if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
+    canvas.width=Math.round(w*ratio);
+    canvas.height=Math.round(h*ratio);
+  }
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,w,h);
+  const metric=key.split('|')[0];
+  const color=metricColor(metric,pal);
+  curEl.style.color=metricTextColor(metric,pal);
+  const list=points.get(key)||[];
+  const values=list.filter(p=>p.y!==null&&Number.isFinite(p.y));
+  const padT=8,padR=8,padB=16,padL=44;
+  const x0=padL,y0=padT,x1=w-padR,y1=h-padB,plotW=Math.max(20,x1-x0),plotH=Math.max(20,y1-y0);
+  const pxLine=1/ratio;
+
+  if(!values.length){
+    card._plot=null;
+    if(ttEl)ttEl.style.display='none';
+    minmaxEl.textContent='—';
+    curEl.textContent='—';
+    const hasGap=list.length>0&&gaps.some(g=>g.session===viewSession&&!g.recovered);
+    if(hasGap){
+      const xmin=list[0].x,xmax=list.at(-1).x,xspan=Math.max(1,xmax-xmin),k=CHART_LOG_KNEE_S,logDenom=Math.log1p(xspan/k);
+      const x=v=>x1-(Math.log1p(Math.max(0,xmax-v)/k)/logDenom)*plotW;
+      for(const g of gaps){
+        if(g.session!==viewSession||g.recovered)continue;
+        const a=Math.max(xmin,g.from_uptime),b=Math.min(xmax,g.to_uptime??xmax);
+        if(b>=a){
+          const gx=Math.max(x0,x(a)),gx2=Math.min(x1,x(b)),gw=Math.max(3,gx2-gx);
+          ctx.fillStyle=pal.gapFill;ctx.fillRect(gx,y0,gw,plotH);
+        }
+      }
+    }
+    ctx.save();
+    ctx.strokeStyle=pal.hairlineStrong;
+    ctx.lineWidth=pxLine;
+    ctx.setLineDash([3,3]);
+    ctx.strokeRect(snapPx(x0,ratio),snapPx(y0,ratio),Math.max(1,plotW-pxLine),Math.max(1,plotH-pxLine));
+    ctx.restore();
+    ctx.font='10.5px ui-monospace,SFMono-Regular,Consolas,monospace';
+    ctx.fillStyle=hasGap?pal.err:pal.mute;
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText(hasGap?(language==='en'?'Discontinuity':'数据中断'):(language==='en'?'Waiting for valid samples':t('等待有效样本')),x0+plotW/2,y0+plotH/2);
+    return;
+  }
+
+  const latest=values.at(-1),unit=latest.unit||'';
+  const nums=values.map(p=>p.y);
+  const minRaw=Math.min(...nums),maxRaw=Math.max(...nums);
+  const xmax=list.at(-1).x,xmin=list[0].x,xspan=Math.max(1,xmax-xmin);
+  const k=CHART_LOG_KNEE_S,logDenom=Math.log1p(xspan/k);
+  const yTickTarget=plotH<72?3:4;
+  const {ymin,ymax,ticks:yTicks}=chartYScale(minRaw,maxRaw,unit,yTickTarget);
+  const yspan=ymax-ymin||1;
+  const x=v=>x1-(Math.log1p(Math.max(0,xmax-v)/k)/logDenom)*plotW;
+  const y=v=>y1-((v-ymin)/yspan)*plotH;
+
+  const minFormatted=unit==='bytes/second'?compactBytes(minRaw):unit==='percent'?minRaw.toFixed(2):formatVal(minRaw,unit==='1'?'':unit);
+  minmaxEl.textContent=minFormatted+'–'+formatVal(maxRaw,unit);
+  curEl.textContent=formatVal(latest.y,unit);
+
+  card._plot={list,x0,y0,x1,y1,plotW,plotH,xmin,xmax,xspan,ymin,ymax,yspan,color,unit,k,logDenom};
+
+  ctx.save();
+  ctx.font='9.5px ui-monospace,SFMono-Regular,Consolas,monospace';
+  ctx.textAlign='right';
+  ctx.textBaseline='middle';
+  for(let i=0;i<yTicks.length;i++){
+    const tk=yTicks[i],py=snapPx(y(tk.v),ratio);
+    ctx.fillStyle=pal.mute;
+    ctx.fillText(tk.label,x0-5,py);
+    if(i===0){
+      ctx.setLineDash([]);
+      ctx.strokeStyle=pal.axisLine;
+    }else{
+      ctx.setLineDash([2,3]);
+      ctx.strokeStyle=pal.gridLine;
+    }
+    ctx.lineWidth=pxLine;
+    ctx.beginPath();ctx.moveTo(x0,py);ctx.lineTo(x1,py);ctx.stroke();
+  }
+  ctx.restore();
+
+  if(CHART_THRESHOLD_METRICS.has(metric)&&ymax>=60){
+    for(const [tv,tc]of [[80,pal.warn],[95,pal.err]]){
+      if(tv>=ymin&&tv<=ymax){
+        const ty=snapPx(y(tv),ratio);
+        ctx.save();
+        ctx.globalAlpha=0.35;
+        ctx.strokeStyle=tc;
+        ctx.lineWidth=pxLine;
+        ctx.setLineDash([3,3]);
+        ctx.beginPath();ctx.moveTo(x0,ty);ctx.lineTo(x1,ty);ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  const xTicks=buildLogXTicks(xspan,x0,x1,plotW,k);
+  ctx.save();
+  ctx.font='9px ui-monospace,SFMono-Regular,Consolas,monospace';
+  ctx.fillStyle=pal.mute;
+  ctx.strokeStyle=pal.axisLine;
+  ctx.lineWidth=pxLine;
+  ctx.textBaseline='bottom';
+  const axisY=snapPx(y1,ratio);
+  for(const xt of xTicks){
+    const tx=snapPx(xt.px,ratio);
+    ctx.beginPath();ctx.moveTo(tx,axisY);ctx.lineTo(tx,axisY+3);ctx.stroke();
+    ctx.textAlign=xt.align;
+    ctx.fillText(xt.label,xt.px,h-2);
+  }
+  ctx.restore();
+
+  for(const g of gaps){
+    if(g.session!==viewSession||g.recovered)continue;
+    const a=Math.max(xmin,g.from_uptime),b=Math.min(xmax,g.to_uptime??xmax);
+    if(b>=a){
+      const gx=Math.max(x0,x(a)),gx2=Math.min(x1,x(b)),gw=Math.max(3,gx2-gx);
+      ctx.fillStyle=pal.gapFill;
+      ctx.fillRect(gx,y0,gw,plotH);
+      ctx.save();
+      ctx.strokeStyle=pal.gapStripe;
+      ctx.lineWidth=pxLine;
+      ctx.setLineDash([2,2]);
+      ctx.strokeRect(snapPx(gx,ratio),snapPx(y0,ratio),Math.max(1,gw-pxLine),plotH-pxLine);
+      ctx.restore();
+    }
+  }
+
+  const segments=[];
+  let seg=[],prev=null;
+  for(const p of list){
+    if(p.y==null||!Number.isFinite(p.y)){
+      if(seg.length){segments.push(seg);seg=[];}
+      prev=null;
+      continue;
+    }
+    if(prev&&gapCrosses(prev.x,p.x)){
+      if(seg.length){segments.push(seg);seg=[];}
+    }
+    seg.push([x(p.x),y(p.y)]);
+    prev=p;
+  }
+  if(seg.length)segments.push(seg);
+
+  const baseLine=y1;
+  const needDownsample=list.length>Math.floor(plotW*2);
+  for(const rawSeg of segments){
+    const s=needDownsample&&rawSeg.length>4?downsampleMinMax(rawSeg):rawSeg;
+    if(s.length>=2){
+      ctx.save();
+      const grad=ctx.createLinearGradient(0,y0,0,y1);
+      grad.addColorStop(0,color);
+      grad.addColorStop(1,'transparent');
+      ctx.globalAlpha=pal.fillAlpha;
+      ctx.fillStyle=grad;
+      ctx.beginPath();
+      ctx.moveTo(s[0][0],baseLine);
+      for(const pt of s)ctx.lineTo(pt[0],pt[1]);
+      ctx.lineTo(s.at(-1)[0],baseLine);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.strokeStyle=color;
+      ctx.lineWidth=1.25;
+      ctx.lineJoin='round';
+      ctx.lineCap='round';
+      ctx.beginPath();
+      ctx.moveTo(s[0][0],s[0][1]);
+      for(let i=1;i<s.length;i++)ctx.lineTo(s[i][0],s[i][1]);
+      ctx.stroke();
+      ctx.restore();
+    }else{
+      const pt=s[0];
+      if(values.length===1){
+        ctx.save();
+        ctx.strokeStyle=color;
+        ctx.globalAlpha=0.5;
+        ctx.lineWidth=pxLine;
+        ctx.setLineDash([3,3]);
+        const sy=snapPx(pt[1],ratio);
+        ctx.beginPath();ctx.moveTo(x0,sy);ctx.lineTo(x1,sy);ctx.stroke();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.fillStyle=color;
+      ctx.strokeStyle=pal.surface;
+      ctx.lineWidth=1.5;
+      ctx.beginPath();
+      ctx.arc(pt[0],pt[1],values.length===1?3:2.5,0,Math.PI*2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  if(values.length>1){
+    const lx=x(latest.x),ly=y(latest.y);
+    ctx.save();
+    ctx.fillStyle=color;
+    ctx.strokeStyle=pal.surface;
+    ctx.lineWidth=1.5;
+    ctx.beginPath();
+    ctx.arc(lx,ly,2.5,0,Math.PI*2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const hoverIdx=card._hoverSeq==null?-1:list.findIndex(p=>p.sequence===card._hoverSeq);
+  if(hoverIdx>=0){
+    const hp=list[hoverIdx];
+    const hx=x(hp.x),hxs=snapPx(hx,ratio);
+    ctx.save();
+    ctx.strokeStyle=pal.crosshair;
+    ctx.lineWidth=pxLine;
+    ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(hxs,y0);ctx.lineTo(hxs,y1);ctx.stroke();
+    if(hp.y!=null&&Number.isFinite(hp.y)){
+      const hy=y(hp.y),hys=snapPx(hy,ratio);
+      ctx.beginPath();ctx.moveTo(x0,hys);ctx.lineTo(x1,hys);ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle=color;
+      ctx.strokeStyle=pal.surface;
+      ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(hx,hy,3.5,0,Math.PI*2);ctx.fill();ctx.stroke();
+    }
+    ctx.restore();
+
+    if(ttEl){
+      const inGap=hp.y==null||!Number.isFinite(hp.y);
+      ttEl.querySelector('.tt-time').textContent=fmtClockOrRel(hp,xmax);
+      const valSpan=ttEl.querySelector('.tt-val');
+      valSpan.textContent=inGap?(language==='en'?'Discontinuity gap':'断链区间'):formatVal(hp.y,unit);
+      valSpan.style.color=inGap?pal.err:pal.text;
+      ttEl.style.display='block';
+      const canvasTop=canvas.offsetTop,canvasLeft=canvas.offsetLeft;
+      const ttW=ttEl.offsetWidth||96,ttH=ttEl.offsetHeight||32;
+      let left=canvasLeft+hx+10;
+      if(left+ttW>canvasLeft+x1)left=Math.max(canvasLeft+x0,canvasLeft+hx-10-ttW);
+      const topY=hp.y!=null&&Number.isFinite(hp.y)?y(hp.y)-ttH/2:y0+4;
+      const clampedTop=canvasTop+Math.max(y0,Math.min(y1-ttH,topY));
+      ttEl.style.left=Math.round(left)+'px';
+      ttEl.style.top=Math.round(clampedTop)+'px';
+    }
+  }else if(ttEl){
+    ttEl.style.display='none';
+  }
+}
+
+function render(){
+  const pal=themeColors();
+  for(const [key,card]of chartNodes)if(!selected.includes(key)){card.remove();chartNodes.delete(key);}
+  for(const key of selected){
+    let card=chartNodes.get(key);
+    if(!card){
+      card=element('article');
+      card.className='chart';
+      const header=element('header');
+      const name=element('span',key.replace('|',' · '));
+      name.className='chart-name';
+      const stats=element('div');
+      stats.className='chart-stats';
+      const minmax=element('span','—');
+      minmax.className='chart-minmax';
+      const cur=element('span','—');
+      cur.className='chart-cur';
+      const ops=element('span');
+      ops.className='chart-ops';
+      const download=element('button','PNG');
+      download.type='button';
+      const close=element('button','×');
+      close.type='button';
+      close.className='chart-close';
+      close.setAttribute('aria-label',language==='en'?'Remove chart':'移除图表');
+      const canvas=element('canvas');
+      canvas.setAttribute('aria-label',key+t(' 时间序列'));
+      const tooltip=element('div');
+      tooltip.className='chart-tooltip';
+      const ttTime=element('div');ttTime.className='tt-time';
+      const ttVal=element('div');ttVal.className='tt-val';
+      tooltip.append(ttTime,ttVal);
+      card._tooltip=tooltip;
+      bindChartPointer(card,canvas,key);
+      download.onclick=()=>canvas.toBlob(blob=>downloadBlob(blob,key.replace(/[^a-z0-9.-]/gi,'_')+'.png'));
+      close.onclick=()=>{selected=selected.filter(k=>k!==key);queueRender();};
+      ops.append(download,close);
+      stats.append(minmax,cur,ops);
+      header.append(name,stats);
+      card.append(header,canvas,tooltip);
+      chartNodes.set(key,card);
+      chartContainer(key).append(card);
+    }
+    if(card.closest('.chart-panel.active'))draw(card,key,pal);
+  }
+  for(const [group,grid]of chartGroups){
+    const n=grid.childElementCount;
+    const sec=grid.parentElement;
+    if(n===0){sec.remove();chartGroups.delete(group);continue;}
+    sec.style.setProperty('--cols',String(Math.min(4,n)));
+  }
+
+  const query=$('search').value.toLowerCase(),sort=$('sort').value,limit=Number($('top').value);
+  let rows=latestProcesses.filter(p=>String(p.identity.pid).includes(query)||p.name.toLowerCase().includes(query));
+  rows.sort((a,b)=>sort==='memory'?b.rss_bytes-a.rss_bytes:sort==='pid'?a.identity.pid-b.identity.pid:(b.cpu_percent??-1)-(a.cpu_percent??-1));
+  const total=rows.length;
+  const maxCpu=Math.max(5,...rows.map(p=>p.cpu_percent||0));
+  if(limit)rows=rows.slice(0,limit);
+  $('processState').textContent=rows.length+'/'+total+(language==='en'?' processes':t(' 个进程'))+(coverage?'':(language==='en'?' · incomplete/skipped':t(' · 本轮覆盖不足/跳过')));
+  const body=$('processes'),active=new Set();
+  for(const [index,p]of rows.entries()){
+    const key=p.identity.pid+':'+p.identity.starttime_ticks;
+    active.add(key);
+    let row=processNodes.get(key);
+    if(!row){
+      row=element('tr');
+      for(let i=0;i<8;i++){
+        const td=element('td');
+        if(i===3){
+          const wrap=element('div');wrap.className='bar-cell';
+          const track=element('span');track.className='bar-track';
+          const fill=element('span');fill.className='bar-fill';
+          track.append(fill);
+          const val=element('span');val.className='cpu-val';
+          wrap.append(track,val);
+          td.append(wrap);
+        }
+        row.append(td);
+      }
+      const td=element('td'),button=element('button',language==='en'?'Select Trace':t('选择 Trace'));
+      button.type='button';
+      button.className='tbl-act';
+      button.onclick=()=>{$('pid').value=p.identity.pid;switchTab('trace');};
+      td.append(button);
+      row.append(td);
+      processNodes.set(key,row);
+    }
+    const cpuNum=p.cpu_percent;
+    const cpuTxt=cpuNum==null?'—':cpuNum.toFixed(2);
+    const simple=[
+      [0,String(p.identity.pid)],
+      [1,String(p.name??'—')],
+      [2,String(p.state??'—')],
+      [4,bytes(p.rss_bytes)],
+      [5,String(p.threads??'—')],
+      [6,p.uid==null?'—':String(p.uid)],
+      [7,p.cpu_seconds==null?'—':Number(p.cpu_seconds).toFixed(1)+'s']
+    ];
+    for(const [ci,txt]of simple)if(row.cells[ci].textContent!==txt)row.cells[ci].textContent=txt;
+    if(row.cells[2].dataset.st!==String(p.state??''))row.cells[2].dataset.st=String(p.state??'');
+    const fill=row.cells[3].querySelector('.bar-fill');
+    const cpuSpan=row.cells[3].querySelector('.cpu-val');
+    if(cpuSpan.textContent!==cpuTxt)cpuSpan.textContent=cpuTxt;
+    const pct=cpuNum==null?0:Math.min(100,Math.max(0,(cpuNum/maxCpu)*100));
+    fill.style.width=pct.toFixed(0)+'%';
+    fill.style.background=cpuNum>20?'var(--warn)':cpuNum>1?'var(--cpu)':'var(--mem)';
+    if(body.children[index]!==row)body.insertBefore(row,body.children[index]||null);
+  }
+  for(const [key,row]of processNodes)if(!active.has(key)){row.remove();processNodes.delete(key);}
+  const gapCount=gaps.filter(g=>g.session===viewSession&&!g.recovered).length;
+  $('gapState').textContent=gapCount+(language==='en'?' unrecovered gaps':t(' 个未补齐断链区间'));
+  $('gapState').className=gapCount?'err':'muted';
+}
+
+function traceGroup(metric){
+  const g=language==='en'?['State','Memory','Scheduling','I/O','FD','Threads','Raw procfs']:[t('状态'),t('内存'),t('调度'),'I/O','FD',t('线程'),t('原始 procfs')];
+  if(metric.startsWith('process.status.'))return g[0];
+  if(metric.startsWith('process.memory.'))return g[1];
+  if(metric.startsWith('process.sched.'))return g[2];
+  if(metric.startsWith('process.io.'))return g[3];
+  if(metric.startsWith('process.fd'))return g[4];
+  if(metric.startsWith('trace.thread.'))return g[5];
+  return g[6];
+}
+function renderTraceFields(batch){
+  const active=new Set();
+  for(const s of batch.samples.filter(s=>s.metric.startsWith('trace.')||s.metric.startsWith('process.'))){
+    const key=s.metric+'|'+s.entity;
+    active.add(key);
+    let d=traceNodes.get(key);
+    if(!d){
+      d=element('details');
+      d.append(element('summary'),element('pre'));
+      traceNodes.set(key,d);
+      $('traceFields').append(d);
+    }
+    const title=traceGroup(s.metric)+' · '+s.metric+' · '+s.entity+' · '+s.status;
+    const value=s.value==null?'—':typeof s.value==='object'?writeJson(s.value):String(s.value);
+    if(d.firstChild.textContent!==title)d.firstChild.textContent=title;
+    if(d.lastChild.textContent!==value)d.lastChild.textContent=value;
+  }
+  for(const [key,d]of traceNodes)if(!active.has(key)){d.remove();traceNodes.delete(key);}
+}
+function showTrace(value){
+  trace=value;
+  const pid=value.options?.pid;
+  $('traceState').textContent=value.state+(pid?' · PID '+pid:'')+(value.identity?t(' · 启动标识 ')+value.identity.starttime_ticks:'')+(value.error?' · '+value.error:'');
+  $('startTrace').disabled=!connected||['running','stopping'].includes(value.state);
+  $('stopTrace').disabled=!connected||!['running','stopping'].includes(value.state);
+}
+
+async function api(path,options={},signal=controller?.signal){
+  const response=await fetch(base+path,{...options,headers:{'Authorization':'Bearer '+secret,...(options.body?{'Content-Type':'application/json'}:{}),...options.headers},signal,cache:'no-store'});
+  if(!response.ok){
+    let value;
+    try{value=await response.json();}catch{}
+    throw new Error((value?.error||'HTTP '+response.status)+(value?.recommended_frontend_version?t('；推荐前端 ')+value.recommended_frontend_version:''));
+  }
+  return response;
+}
+function gapId(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');}
+function showPerformance(value){
+  const sampling=value.performance?.sampling;
+  if(!sampling){
+    $('performanceState').textContent=t('performance')+(language==='en'?'unsupported':t('不支持'));
+    $('performanceState').className='muted';
+    return;
+  }
+  const active=Object.entries(sampling).filter(([,s])=>s.last_sample_us!=null);
+  const delayed=active.some(([,s])=>s.last_sample_us>s.budget_us);
+  const notSaved=!!value.history_not_saved;
+  const status=value.status||(delayed||notSaved?'degraded':'ok');
+  const spans=Object.entries(value.performance.windows||{}).map(([name,w])=>name+' '+(w.span_seconds==null?'—':Number(w.span_seconds).toFixed(1)+'s')).join(' / ');
+  const times=active.map(([name,s])=>name+' '+(Number(s.last_sample_us)/1000).toFixed(1)+' ms').join(' / ');
+  $('performanceState').textContent=t('performance')+status+(notSaved?' · '+(language==='en'?'live received, history not saved':t('实时已接收、历史未保存')):'')+' · '+times+' · '+(language==='en'?'cache ':t('缓存 '))+bytes(Number(value.memory_bytes||0)+Number(value.trace_memory_bytes||0))+' · '+(language==='en'?'window span ':t('窗口跨度 '))+(spans||'—');
+  $('performanceState').className=status==='ok'?'ok':'warn';
+}
+async function refreshHealth(id,signal){
+  try{
+    const value=await(await api('/api/v1/health',{},signal)).json();
+    requireConnection(id);
+    if(signal.aborted)return;
+    showPerformance(value);
+  }catch{
+    if(id===generation&&!signal.aborted)$('performanceState').textContent=t('性能：暂不可用');
+  }finally{
+    if(id===generation&&connected&&!signal.aborted)healthTimer=setTimeout(()=>refreshHealth(id,signal),5000);
+  }
+}
+function beginGap(){
+  if(pendingGap)return;
+  pendingGap={id:base+'|'+session+'#gap#'+gapId(),session:base+'|'+session,from_sequence:lastSequence,to_sequence:null,from_uptime:lastUptime,to_uptime:null,start_wall:Date.now(),end_wall:null,recovered:false};
+  gaps.push(pendingGap);
+  save('gaps',pendingGap);
+  queueRender();
+}
+async function recover(id,through=0,throughUptime=lastUptime){
+  requireConnection(id);
+  let after=lastSequence,expected=after+1,complete=true,gapEndSequence=null,gapEndUptime=null;
+  for(let page=0;page<100;page++){
+    const result=parseJson(await(await api('/api/v1/series?wire=compact&after='+after+'&limit=1000')).text());
+    requireConnection(id);
+    if(result.session_id&&result.session_id!==session)throw new Error(t('daemon 会话已更换'));
+    if(result.history_gap){beginGap();complete=false;}
+    for(const b of decodeWire(result)){
+      if(b.sequence>expected){beginGap();complete=false;gapEndSequence=b.sequence-1;gapEndUptime=b.uptime_s;}
+      expected=Math.max(expected,b.sequence+1);
+      if(b.dictionary_missing){beginGap();complete=false;gapEndSequence=b.sequence;gapEndUptime=b.uptime_s;continue;}
+      await ingest(b,id);
+    }
+    if(!result.has_more)break;
+    const next=result.next_after;
+    if(next==null||next<=after){complete=false;break;}
+    after=next;
+    if(page===99)complete=false;
+  }
+  requireConnection(id);
+  if(lastSequence<through){complete=false;gapEndSequence=through;gapEndUptime=throughUptime;}
+  if(pendingGap){
+    const gap=pendingGap;
+    gap.to_sequence=gapEndSequence??Math.max(lastSequence,through);
+    gap.to_uptime=gapEndUptime??Math.max(lastUptime,throughUptime);
+    gap.end_wall=Date.now();
+    gap.recovered=complete;
+    $('recoveryState').textContent=t('recovery')+(complete?(language==='en'?'complete':t('已补齐')):(language==='en'?'incomplete (window missing)':t('incomplete（窗口缺失）')));
+    $('recoveryState').className=complete?'ok':'warn';
+    pendingGap=null;
+    await save('gaps',gap);
+    requireConnection(id);
+    queueRender();
+  }
+}
+async function consume(response,signal,id){
+  const reader=response.body.getReader(),decoder=new TextDecoder();
+  let buffer='';
+  try{
+    while(!signal.aborted){
+      const {value,done}=await reader.read();
+      requireConnection(id);
+      if(done)throw new Error(t('实时流已关闭'));
+      buffer+=decoder.decode(value,{stream:true});
+      if(buffer.length>16*1024*1024)throw new Error(t('实时事件超过前端大小上限'));
+      let end;
+      while((end=buffer.indexOf('\n\n'))>=0){
+        const packet=buffer.slice(0,end);
+        buffer=buffer.slice(end+2);
+        const lines=packet.split('\n');
+        const type=lines.find(l=>l.startsWith('event:'))?.slice(6).trim();
+        const data=lines.filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trimStart()).join('\n');
+        if(!data)continue;
+        const obj=parseJson(data);
+        if(obj.session_id&&obj.session_id!==session)throw new Error(t('daemon 会话已更换'));
+        if(type==='sample'){
+          const batch=decodeWire(obj)[0];
+          if(batch.dictionary_missing){beginGap();await recover(id,batch.sequence,batch.uptime_s);continue;}
+          if(batch.sequence>lastSequence+1){beginGap();await recover(id,batch.sequence-1,batch.uptime_s);}
+          await ingest(batch,id);
+        }else if(type==='heartbeat'&&obj.sequence>lastSequence){beginGap();await recover(id,obj.sequence);}
+        else if(type==='trace')showTrace(obj);
+        else if(type==='error')throw new Error(obj.error);
+      }
+    }
+  }finally{await reader.cancel().catch(()=>{});}
+}
+async function connectionLoop(id){
+  while(id===generation){
+    controller=new AbortController();
+    try{
+      const cap=await(await api('/api/v1/capabilities')).json();
+      if(id!==generation)return;
+      if(cap.api_version<BUILD.api_compatibility.min||cap.api_version>BUILD.api_compatibility.max)throw new Error(t('API 不兼容；推荐前端 ')+cap.recommended_frontend_version);
+      if(cap.wire_schema!==BUILD.wire_schema)throw new Error(t('线格式不兼容；推荐前端 ')+cap.recommended_frontend_version);
+      const accepted=await(await api('/api/v1/frontend/handshake',{method:'POST',body:JSON.stringify(BUILD)})).json();
+      if(accepted.accepted!==true||accepted.wire_schema!==BUILD.wire_schema)throw new Error(t('建链线格式不兼容；推荐前端 ')+accepted.recommended_frontend_version);
+      if(id!==generation)return;
+      const newSession=String(cap.session_id);
+      if(session!==newSession){
+        if(pendingGap){const gap=pendingGap;gap.end_wall=Date.now();pendingGap=null;await save('gaps',gap);requireConnection(id);}
+        session=newSession;
+        $('recoveryState').textContent=t('recovery')+'—';
+        $('recoveryState').className='muted';
+        lastSequence=0;lastUptime=0;seen.clear();compactMetrics.clear();compactEntities.clear();
+        if(!viewing){resetView();viewSession=base+'|'+session;}
+      }
+      $('debug').hidden=!BUILD.development;
+      $('sensitiveLabel').hidden=!cap.sensitive_enabled;
+      const response=await api('/api/v1/stream?wire=compact');
+      requireConnection(id);
+      const signal=controller.signal;
+      connected=true;
+      $('connectionConfig').open=false;
+      $('device').textContent=t('device')+base;
+      $('intervalState').textContent=t('samplingInterval')+(cap.sampling_interval_s??'—')+' s';
+      $('connection').textContent=t('connected');
+      $('connection').dataset.state='ok';
+      message('');
+      const state=await(await api('/api/v1/trace')).json();
+      requireConnection(id);
+      showTrace(state);
+      clearTimeout(healthTimer);
+      void refreshHealth(id,signal);
+      await recover(id);
+      await consume(response,signal,id);
+    }catch(e){
+      if(id!==generation)return;
+      controller?.abort();
+      clearTimeout(healthTimer);
+      connected=false;
+      $('connection').textContent=t('connectionLost');
+      $('connection').dataset.state='err';
+      showTrace(trace);
+      message(e.message+t('\n请检查地址、token、来源配置和浏览器本地网络权限。'),true);
+      if(session&&!pendingGap){
+        pendingGap={id:base+'|'+session+'#gap#'+gapId(),session:base+'|'+session,from_sequence:lastSequence,to_sequence:null,from_uptime:lastUptime,to_uptime:null,start_wall:Date.now(),end_wall:null,recovered:false};
+        gaps.push(pendingGap);
+        await save('gaps',pendingGap);
+        queueRender();
+      }
+      if(/invalid_token|signature|unsigned_frontend|incompatible|不兼容|declaration/i.test(e.message)){stopConnection();return;}
+      await new Promise(r=>setTimeout(r,2000));
+    }
+  }
+}
+function stopConnection(){
+  clearTimeout(healthTimer);healthTimer=null;
+  $('connectionConfig').open=true;
+  if(session&&connected&&!pendingGap){
+    pendingGap={id:base+'|'+session+'#gap#'+gapId(),session:base+'|'+session,from_sequence:lastSequence,to_sequence:null,from_uptime:lastUptime,to_uptime:null,start_wall:Date.now(),end_wall:null,recovered:false};
+    gaps.push(pendingGap);save('gaps',pendingGap);queueRender();
+  }
+  generation++;
+  controller?.abort();controller=null;connected=false;
+  $('connection').textContent=t('connectionClosed');
+  $('connection').dataset.state='off';
+  $('connect').disabled=false;
+  $('disconnect').disabled=true;
+  showTrace(trace);
+}
+$('connectForm').onsubmit=e=>{
+  e.preventDefault();
+  stopConnection();
+  let url;
+  try{
+    url=new URL($('address').value.includes('://')?$('address').value:'http://'+$('address').value);
+    if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash||(url.pathname!=='/'&&url.pathname!==''))throw new Error();
+  }catch{message(t('请输入不含路径或凭据的 http(s) daemon 地址'),true);return;}
+  if(base!==url.origin){
+    if(pendingGap){pendingGap.end_wall=Date.now();save('gaps',pendingGap);pendingGap=null;}
+    session='';lastSequence=0;lastUptime=0;
+  }
+  base=url.origin;secret=$('token').value;viewing=false;viewSession=base+'|'+session;
+  resetView();
+  for(const record of memoryBatches.filter(r=>r.session===viewSession))plotBatch(record.batch);
+  $('connect').disabled=true;$('disconnect').disabled=false;
+  connectionLoop(++generation);
+};
+$('disconnect').onclick=stopConnection;
+$('startTrace').onclick=async()=>{
+  const active=generation;
+  try{
+    const value=await(await api('/api/v1/trace',{method:'POST',body:JSON.stringify({pid:Number($('pid').value),interval:Number($('traceInterval').value),extended:true,threads:$('threads').checked,sensitive:$('sensitive').checked})})).json();
+    requireConnection(active);showTrace(value);
+  }catch(e){if(active===generation)message(e.message,true);}
+};
+$('stopTrace').onclick=async()=>{
+  const active=generation;
+  try{
+    const result=await(await api('/api/v1/trace',{method:'DELETE'})).json();
+    requireConnection(active);showTrace(result);
+    while(active===generation&&connected&&trace.state==='stopping'){
+      await new Promise(r=>setTimeout(r,200));
+      if(active!==generation)return;
+      const result=await(await api('/api/v1/trace')).json();
+      requireConnection(active);showTrace(result);
+    }
+  }catch(e){if(active===generation)message(e.message,true);}
+};
 for(const id of ['search','sort','top'])$(id).oninput=queueRender;
 $('allCharts').onclick=()=>{selected=Array.from(points.keys());queueRender();};
 $('addChart').onclick=()=>{const key=$('metric').value;if(key&&!selected.includes(key)){selected.push(key);queueRender();}};
 function downloadBlob(blob,name){if(!blob)return;const url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
 function csvCell(value,delimiter){let s=value==null?'':typeof value==='object'?JSON.stringify(value):String(value);if(/^[=+@-]/.test(s)&&typeof value==='string')s="'"+s;return s.includes(delimiter)||/["\n\r]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;}
-$('export').onclick=async()=>{try{const key=viewSession||base+'|'+session;if(!key||!session&&!viewing)throw new Error(t('请先连接或选择历史会话'));const batches=(await records('batches',key)).map(r=>r.batch).sort((a,b)=>a.sequence-b.sequence),localGaps=await records('gaps',key),format=$('format').value;let data,type;
-if(format==='json'){data=writeJson({schema_version:1,batches,gaps:localGaps});type='application/json';}else{const delimiter=format==='csv'?',':'\t';const fields=['record_type',...columns,'gap_end_uptime','gap_recovered'];const rows=[fields.join(delimiter)];for(const b of batches)for(const sample of b.samples)rows.push(['sample',...columns.map(c=>sample[c]),null,null].map(v=>csvCell(v,delimiter)).join(delimiter));for(const g of localGaps){const record={schema_version:1,session_id:g.session,sequence:g.from_sequence,uptime_s:g.from_uptime,metric:'procface.gap',entity:'system',value:null,unit:'seconds',kind:'gauge',status:'discontinuity'};rows.push(['gap',...columns.map(c=>record[c]),g.to_uptime,g.recovered].map(v=>csvCell(v,delimiter)).join(delimiter));}data=rows.join('\n')+'\n';type='text/plain;charset=utf-8';}const blob=new Blob([data],{type});document.getElementById('historyState').textContent=t('导出 ')+batches.length+t(' 批 · ')+blob.size+' B';downloadBlob(blob,'procface-history.'+format);}catch(e){message(e.message,true);}};
-$('refreshHistory').onclick=()=>refreshSessions().catch(e=>message(e.message,true));
-$('loadHistory').onclick=async()=>{const key=$('historySession').value;if(!key)return;viewing=true;viewSession=key;resetView();const active=viewGeneration;const saved=(await records('batches',key)).sort((a,b)=>a.batch.sequence-b.batch.sequence);const savedGaps=await records('gaps',key);if(active!==viewGeneration)return;gaps=gaps.filter(g=>g.session!==key).concat(savedGaps);for(const item of saved)plotBatch(item.batch);message(t('回看历史会话；实时连接与 daemon 采集继续。'));};
-$('live').onclick=()=>{viewing=false;viewSession=base+'|'+session;resetView();for(const b of memoryBatches.filter(b=>b.session===viewSession))plotBatch(b.batch);message('');};
-$('clearHistory').onclick=async()=>{const key=viewSession||base+'|'+session;if(!key||!confirm(t('清除当前会话的浏览器本地历史？')))return;try{if(db){for(const name of ['batches','gaps']){const tx=db.transaction(name,'readwrite');const req=tx.objectStore(name).index('session').openCursor(IDBKeyRange.only(key));req.onsuccess=()=>{const cursor=req.result;if(cursor){cursor.delete();cursor.continue();}};await txDone(tx);}}memoryBatches=memoryBatches.filter(b=>b.session!==key);gaps=gaps.filter(g=>g.session!==key);resetView();queueRender();await refreshSessions();}catch(e){message(e.message,true);}};
-window.addEventListener('resize',queueRender);window.addEventListener('beforeunload',()=>controller?.abort());
-openDB().then(database=>{db=database;$('historyState').textContent=t('IndexedDB 已就绪');return refreshSessions();}).catch(()=>{$('historyState').textContent=t('IndexedDB 不可用：仅保留本页最近 2048 批样本');message(t('浏览器不允许本地历史存储，关闭页面后历史会丢失。'),true);});showTrace(trace);
-const topologyModels={
- scheduler:{zh:'调度器',en:'Scheduler',summary:['cpu.usage','cpu.running','load.1m'],note:{zh:'运行队列与 CPU 调度活动；运行队列是系统级近似值。',en:'Run queue and CPU scheduling activity; run queue is a system-wide approximation.'},nodes:[{id:'tasks',zh:'任务',en:'Tasks',x:35,y:170,m:['@process.count','cpu.running','cpu.blocked']},{id:'queue',zh:'运行队列',en:'Run queue',x:305,y:75,m:['load.1m','cpu.running']},{id:'dispatch',zh:'调度切换',en:'Context switches',x:575,y:170,m:['cpu.context_switches','cpu.context_switches_per_second']},{id:'cpu',zh:'CPU',en:'CPU',x:845,y:170,m:['cpu.usage','cpu.user','cpu.system','cpu.iowait']}],edges:[{a:'tasks',b:'queue',m:['cpu.running'],zh:'runnable',en:'runnable'},{a:'queue',b:'dispatch',m:['cpu.context_switches_per_second'],zh:'切换率',en:'switch rate'},{a:'dispatch',b:'cpu',m:['cpu.usage'],zh:'CPU 利用率',en:'CPU utilization'}]},
- memory:{zh:'内存管理',en:'Memory management',summary:['memory.usage','memory.available_bytes','vm.faults_per_second'],note:{zh:'物理内存、虚拟内存活动和 swap；分配器内部路径不由 procfs 暴露。',en:'Physical memory, VM activity and swap; allocator internals are not exposed by procfs.'},nodes:[{id:'tasks',zh:'进程工作集',en:'Process working set',x:35,y:170,m:['@process.rss','memory.usage']},{id:'vm',zh:'VM / 回收',en:'VM / Reclaim',x:305,y:75,m:['vm.faults_per_second','vm.major_faults_per_second','vm.page_in_bytes_per_second']},{id:'ram',zh:'物理内存',en:'Physical memory',x:575,y:170,m:['memory.total_bytes','memory.available_bytes','memory.cached_bytes']},{id:'swap',zh:'Swap',en:'Swap',x:845,y:170,m:['memory.swap_usage','vm.swap_in_pages_per_second','vm.swap_out_pages_per_second']}],edges:[{a:'tasks',b:'vm',m:['vm.faults_per_second'],zh:'fault 活动',en:'fault activity'},{a:'vm',b:'ram',m:['memory.available_bytes'],zh:'可用内存',en:'available memory'},{a:'ram',b:'swap',m:['vm.swap_in_pages_per_second','vm.swap_out_pages_per_second'],zh:'换入 / 换出',en:'swap in / out'}]},
- vfs:{zh:'VFS / 文件系统',en:'VFS / Filesystem',summary:['memory.cached_bytes','disk.read_bytes_per_second','disk.write_bytes_per_second'],note:{zh:'procfs 不提供 VFS 内部调用计数；图中缓存为系统级值，I/O 连线取自块设备统计。',en:'procfs exposes no VFS call counters; cache is system-wide and I/O links use block-device counters.'},nodes:[{id:'app',zh:'应用读写',en:'Application I/O',x:35,y:170,m:['@process.rss']},{id:'cache',zh:'页缓存',en:'Page cache',x:305,y:75,m:['memory.cached_bytes','memory.dirty_bytes','memory.writeback_bytes']},{id:'vfs',zh:'VFS',en:'VFS',x:575,y:170,m:[]},{id:'device',zh:'文件系统设备',en:'Filesystem device',x:845,y:170,m:['disk.read_bytes_per_second','disk.write_bytes_per_second']}],edges:[{a:'app',b:'cache',m:['memory.cached_bytes'],zh:'缓存状态',en:'cache state'},{a:'cache',b:'vfs',m:[],zh:'内部路径未暴露',en:'internal path unavailable'},{a:'vfs',b:'device',m:['disk.read_bytes_per_second','disk.write_bytes_per_second'],zh:'设备 I/O（非 VFS 专属）',en:'device I/O (not VFS-specific)'}]},
- block:{zh:'块 I/O',en:'Block I/O',summary:['disk.read_bytes_per_second','disk.write_bytes_per_second','disk.in_flight'],note:{zh:'吞吐和请求状态来自 /proc/diskstats；每个磁盘实体分别可在详情图表查看。',en:'Throughput and request state come from /proc/diskstats; charts retain per-device entities.'},nodes:[{id:'read',zh:'读请求',en:'Read requests',x:35,y:85,m:['disk.read_operations_per_second','disk.read_bytes_per_second']},{id:'queue',zh:'请求队列',en:'Request queue',x:305,y:170,m:['disk.in_flight','disk.weighted_io_time_ms_per_second']},{id:'write',zh:'写请求',en:'Write requests',x:35,y:280,m:['disk.write_operations_per_second','disk.write_bytes_per_second']},{id:'device',zh:'块设备',en:'Block device',x:575,y:170,m:['disk.io_time_ms_per_second','disk.read_time_ms_per_second','disk.write_time_ms_per_second']}],edges:[{a:'read',b:'queue',m:['disk.read_bytes_per_second'],zh:'读吞吐',en:'read throughput'},{a:'write',b:'queue',m:['disk.write_bytes_per_second'],zh:'写吞吐',en:'write throughput'},{a:'queue',b:'device',m:['disk.in_flight','disk.io_time_ms_per_second'],zh:'队列 / 活跃时间',en:'queue / active time'}]},
- network:{zh:'网络',en:'Networking',summary:['network.rx_bytes_per_second','network.tx_bytes_per_second','network.rx_dropped'],note:{zh:'接口级吞吐、包和错误来自 /proc/net/dev；协议栈内部计数列为待接入。',en:'Interface throughput, packets and errors come from /proc/net/dev; protocol-stack counters are pending.'},nodes:[{id:'app',zh:'应用',en:'Applications',x:35,y:170,m:['@process.count']},{id:'stack',zh:'协议栈',en:'Protocol stack',x:305,y:75,m:[]},{id:'queue',zh:'接口队列',en:'Interface queues',x:575,y:170,m:['network.rx_packets_per_second','network.tx_packets_per_second','network.rx_dropped']},{id:'nic',zh:'网络接口',en:'Network interfaces',x:845,y:170,m:['network.rx_bytes_per_second','network.tx_bytes_per_second','network.rx_errors','network.tx_errors']}],edges:[{a:'app',b:'stack',m:[],zh:'socket / 协议计数未接入',en:'socket / protocol counters pending'},{a:'stack',b:'queue',m:['network.rx_packets_per_second','network.tx_packets_per_second'],zh:'接口包速率',en:'interface packet rate'},{a:'queue',b:'nic',m:['network.rx_bytes_per_second','network.tx_bytes_per_second'],zh:'接口吞吐',en:'interface throughput'}]},
- irq:{zh:'中断与软中断',en:'IRQ / SoftIRQ',summary:['interrupts.count_per_second','softirq.count_per_second','cpu.usage'],note:{zh:'实体按 IRQ/软中断类型与 CPU 拆分；当前指标图表支持点选后查看实体序列。',en:'Entities are split by IRQ/softirq type and CPU; select metrics to inspect entity series.'},nodes:[{id:'device',zh:'设备事件',en:'Device events',x:35,y:170,m:['interrupts.count_per_second']},{id:'irq',zh:'硬中断',en:'Hard IRQ',x:305,y:75,m:['interrupts.count_per_second']},{id:'soft',zh:'软中断',en:'SoftIRQ',x:575,y:170,m:['softirq.count_per_second']},{id:'cpu',zh:'CPU 执行',en:'CPU handling',x:845,y:170,m:['cpu.irq','cpu.softirq','cpu.usage']}],edges:[{a:'device',b:'irq',m:['interrupts.count_per_second'],zh:'IRQ 次数',en:'IRQ events'},{a:'irq',b:'soft',m:['softirq.count_per_second'],zh:'软中断工作',en:'softirq work'},{a:'soft',b:'cpu',m:['cpu.softirq'],zh:'CPU softirq 时间',en:'CPU softirq time'}]},
- process:{zh:'进程与线程',en:'Processes / Threads',summary:['@process.count','@process.cpu','@process.rss'],note:{zh:'普通进程指标按当前用户采集；选择进程可进入独立 Trace。',en:'Basic process metrics follow the current-user scope; select a process to start Trace.'},nodes:[{id:'tasks',zh:'进程集合',en:'Process set',x:35,y:170,m:['@process.count','@process.rss']},{id:'cpu',zh:'CPU 调度',en:'CPU scheduling',x:305,y:75,m:['@process.cpu','cpu.running']},{id:'memory',zh:'内存驻留',en:'Resident memory',x:575,y:170,m:['@process.rss','memory.usage']},{id:'trace',zh:'单进程 Trace',en:'Single-process Trace',x:845,y:170,m:[]}],edges:[{a:'tasks',b:'cpu',m:['@process.cpu'],zh:'进程 CPU 总和',en:'process CPU total'},{a:'tasks',b:'memory',m:['@process.rss'],zh:'进程 RSS 总和',en:'process RSS total'},{a:'tasks',b:'trace',m:[],zh:'显式选择 PID',en:'explicit PID selection'}]}
+$('export').onclick=async()=>{
+  try{
+    const key=viewSession||base+'|'+session;
+    if(!key||!session&&!viewing)throw new Error(t('请先连接或选择历史会话'));
+    const batches=(await records('batches',key)).map(r=>r.batch).sort((a,b)=>a.sequence-b.sequence);
+    const localGaps=await records('gaps',key),format=$('format').value;
+    let data,type;
+    if(format==='json'){data=writeJson({schema_version:1,batches,gaps:localGaps});type='application/json';}
+    else{
+      const delimiter=format==='csv'?',':'\t';
+      const fields=['record_type',...columns,'gap_end_uptime','gap_recovered'];
+      const rows=[fields.join(delimiter)];
+      for(const b of batches)for(const sample of b.samples)rows.push(['sample',...columns.map(c=>sample[c]),null,null].map(v=>csvCell(v,delimiter)).join(delimiter));
+      for(const g of localGaps){
+        const record={schema_version:1,session_id:g.session,sequence:g.from_sequence,uptime_s:g.from_uptime,metric:'procface.gap',entity:'system',value:null,unit:'seconds',kind:'gauge',status:'discontinuity'};
+        rows.push(['gap',...columns.map(c=>record[c]),g.to_uptime,g.recovered].map(v=>csvCell(v,delimiter)).join(delimiter));
+      }
+      data=rows.join('\n')+'\n';type='text/plain;charset=utf-8';
+    }
+    const blob=new Blob([data],{type});
+    $('historyState').textContent=t('导出 ')+batches.length+t(' 批 · ')+blob.size+' B';
+    downloadBlob(blob,'procface-history.'+format);
+  }catch(e){message(e.message,true);}
 };
-delete topologyModels.process;
-for(const id of ['scheduler','memory','vfs','block','network','irq']){
-  const model=topologyModels[id];
-  for(const node of model.nodes)node.m=node.m.filter(metric=>!metric.startsWith('@process.'));
-  for(const edge of model.edges)edge.m=edge.m.filter(metric=>!metric.startsWith('@process.'));
-}
-topologyModels.scheduler.nodes.find(node=>node.id==='tasks').m=[];
-topologyModels.scheduler.nodes.find(node=>node.id==='queue').m=[];
-topologyModels.scheduler.edges.forEach(edge=>{edge.m=[];});
-topologyModels.memory.nodes.find(node=>node.id==='tasks').m=[];
-topologyModels.memory.edges.forEach(edge=>{edge.m=[];});
-topologyModels.vfs.nodes.find(node=>node.id==='app').m=[];
-topologyModels.vfs.nodes.find(node=>node.id==='device').m=[];
-topologyModels.vfs.edges.forEach(edge=>{edge.m=[];});
-topologyModels.block.nodes.forEach(node=>{if(['read','write','queue'].includes(node.id))node.m=[];});
-topologyModels.block.edges.forEach(edge=>{edge.m=[];});
-topologyModels.network.nodes.find(node=>node.id==='app').m=[];
-topologyModels.network.nodes.find(node=>node.id==='queue').m=[];
-topologyModels.network.edges.forEach(edge=>{edge.m=[];});
-topologyModels.irq.nodes.find(node=>node.id==='device').m=[];
-topologyModels.irq.edges.forEach(edge=>{edge.m=[];});
+$('refreshHistory').onclick=()=>refreshSessions().catch(e=>message(e.message,true));
+$('loadHistory').onclick=async()=>{
+  const key=$('historySession').value;if(!key)return;
+  viewing=true;viewSession=key;resetView();
+  const active=viewGeneration;
+  const saved=(await records('batches',key)).sort((a,b)=>a.batch.sequence-b.batch.sequence);
+  const savedGaps=await records('gaps',key);
+  if(active!==viewGeneration)return;
+  gaps=gaps.filter(g=>g.session!==key).concat(savedGaps);
+  for(const item of saved)plotBatch(item.batch);
+  message(t('回看历史会话；实时连接与 daemon 采集继续。'));
+};
+$('live').onclick=()=>{
+  viewing=false;viewSession=base+'|'+session;resetView();
+  for(const b of memoryBatches.filter(b=>b.session===viewSession))plotBatch(b.batch);
+  message('');
+};
+$('clearHistory').onclick=async()=>{
+  const key=viewSession||base+'|'+session;
+  if(!key||!confirm(t('清除当前会话的浏览器本地历史？')))return;
+  try{
+    if(db){
+      for(const name of ['batches','gaps']){
+        const tx=db.transaction(name,'readwrite');
+        const req=tx.objectStore(name).index('session').openCursor(IDBKeyRange.only(key));
+        req.onsuccess=()=>{const cursor=req.result;if(cursor){cursor.delete();cursor.continue();}};
+        await txDone(tx);
+      }
+    }
+    memoryBatches=memoryBatches.filter(b=>b.session!==key);
+    gaps=gaps.filter(g=>g.session!==key);
+    resetView();queueRender();await refreshSessions();
+  }catch(e){message(e.message,true);}
+};
+window.addEventListener('resize',queueRender);
+window.addEventListener('beforeunload',()=>controller?.abort());
+openDB().then(database=>{
+  db=database;$('historyState').textContent=t('IndexedDB 已就绪');return refreshSessions();
+}).catch(()=>{
+  $('historyState').textContent=t('IndexedDB 不可用：仅保留本页最近 2048 批样本');
+  message(t('浏览器不允许本地历史存储，关闭页面后历史会丢失。'),true);
+});
+showTrace(trace);
+
+const topologyModels={
+  scheduler:{zh:'调度器',en:'Scheduler',color:'--cpu',summary:['cpu.usage','cpu.running','load.1m'],note:{zh:'运行队列与 CPU 调度活动；运行队列是系统级近似值。',en:'Run queue and CPU scheduling activity; run queue is a system-wide approximation.'},nodes:[{id:'tasks',zh:'任务',en:'Tasks',x:35,y:170,m:[]},{id:'queue',zh:'运行队列',en:'Run queue',x:305,y:75,m:[]},{id:'dispatch',zh:'调度切换',en:'Context switches',x:575,y:170,m:['cpu.context_switches','cpu.context_switches_per_second']},{id:'cpu',zh:'CPU',en:'CPU',x:845,y:170,m:['cpu.usage','cpu.user','cpu.system','cpu.iowait']}],edges:[{a:'tasks',b:'queue',m:[],zh:'runnable',en:'runnable'},{a:'queue',b:'dispatch',m:[],zh:'切换率',en:'switch rate'},{a:'dispatch',b:'cpu',m:[],zh:'CPU 利用率',en:'CPU utilization'}]},
+  memory:{zh:'内存管理',en:'Memory management',color:'--mem',summary:['memory.usage','memory.available_bytes','vm.faults_per_second'],note:{zh:'物理内存、虚拟内存活动和 swap；分配器内部路径不由 procfs 暴露。',en:'Physical memory, VM activity and swap; allocator internals are not exposed by procfs.'},nodes:[{id:'tasks',zh:'进程工作集',en:'Process working set',x:35,y:170,m:[]},{id:'vm',zh:'VM / 回收',en:'VM / Reclaim',x:305,y:75,m:['vm.faults_per_second','vm.major_faults_per_second','vm.page_in_bytes_per_second']},{id:'ram',zh:'物理内存',en:'Physical memory',x:575,y:170,m:['memory.total_bytes','memory.available_bytes','memory.cached_bytes']},{id:'swap',zh:'Swap',en:'Swap',x:845,y:170,m:['memory.swap_usage','vm.swap_in_pages_per_second','vm.swap_out_pages_per_second']}],edges:[{a:'tasks',b:'vm',m:[],zh:'fault 活动',en:'fault activity'},{a:'vm',b:'ram',m:[],zh:'可用内存',en:'available memory'},{a:'ram',b:'swap',m:[],zh:'换入 / 换出',en:'swap in / out'}]},
+  vfs:{zh:'VFS / 文件系统',en:'VFS / Filesystem',color:'--net',summary:['memory.cached_bytes','disk.read_bytes_per_second','disk.write_bytes_per_second'],note:{zh:'procfs 不提供 VFS 内部调用计数；图中缓存为系统级值，I/O 连线取自块设备统计。',en:'procfs exposes no VFS call counters; cache is system-wide and I/O links use block-device counters.'},nodes:[{id:'app',zh:'应用读写',en:'Application I/O',x:35,y:170,m:[]},{id:'cache',zh:'页缓存',en:'Page cache',x:305,y:75,m:['memory.cached_bytes','memory.dirty_bytes','memory.writeback_bytes']},{id:'vfs',zh:'VFS',en:'VFS',x:575,y:170,m:[]},{id:'device',zh:'文件系统设备',en:'Filesystem device',x:845,y:170,m:[]}],edges:[{a:'app',b:'cache',m:[],zh:'缓存状态',en:'cache state'},{a:'cache',b:'vfs',m:[],zh:'内部路径未暴露',en:'internal path unavailable'},{a:'vfs',b:'device',m:[],zh:'设备 I/O（非 VFS 专属）',en:'device I/O (not VFS-specific)'}]},
+  block:{zh:'块 I/O',en:'Block I/O',color:'--disk',summary:['disk.read_bytes_per_second','disk.write_bytes_per_second','disk.in_flight'],note:{zh:'吞吐和请求状态来自 /proc/diskstats；每个磁盘实体分别可在详情图表查看。',en:'Throughput and request state come from /proc/diskstats; charts retain per-device entities.'},nodes:[{id:'read',zh:'读请求',en:'Read requests',x:35,y:85,m:[]},{id:'queue',zh:'请求队列',en:'Request queue',x:305,y:170,m:[]},{id:'write',zh:'写请求',en:'Write requests',x:35,y:280,m:[]},{id:'device',zh:'块设备',en:'Block device',x:575,y:170,m:['disk.io_time_ms_per_second','disk.read_time_ms_per_second','disk.write_time_ms_per_second']}],edges:[{a:'read',b:'queue',m:[],zh:'读吞吐',en:'read throughput'},{a:'write',b:'queue',m:[],zh:'写吞吐',en:'write throughput'},{a:'queue',b:'device',m:[],zh:'队列 / 活跃时间',en:'queue / active time'}]},
+  network:{zh:'网络',en:'Networking',color:'--net',summary:['network.rx_bytes_per_second','network.tx_bytes_per_second','network.rx_dropped'],note:{zh:'接口级吞吐、包和错误来自 /proc/net/dev；协议栈内部计数列为待接入。',en:'Interface throughput, packets and errors come from /proc/net/dev; protocol-stack counters are pending.'},nodes:[{id:'app',zh:'应用',en:'Applications',x:35,y:170,m:[]},{id:'stack',zh:'协议栈',en:'Protocol stack',x:305,y:75,m:[]},{id:'queue',zh:'接口队列',en:'Interface queues',x:575,y:170,m:[]},{id:'nic',zh:'网络接口',en:'Network interfaces',x:845,y:170,m:['network.rx_bytes_per_second','network.tx_bytes_per_second','network.rx_errors','network.tx_errors']}],edges:[{a:'app',b:'stack',m:[],zh:'socket / 协议计数未接入',en:'socket / protocol counters pending'},{a:'stack',b:'queue',m:[],zh:'接口包速率',en:'interface packet rate'},{a:'queue',b:'nic',m:[],zh:'接口吞吐',en:'interface throughput'}]},
+  irq:{zh:'中断与软中断',en:'IRQ / SoftIRQ',color:'--irq',summary:['interrupts.count_per_second','softirq.count_per_second','cpu.usage'],note:{zh:'实体按 IRQ/软中断类型与 CPU 拆分；当前指标图表支持点选后查看实体序列。',en:'Entities are split by IRQ/softirq type and CPU; select metrics to inspect entity series.'},nodes:[{id:'device',zh:'设备事件',en:'Device events',x:35,y:170,m:[]},{id:'irq',zh:'硬中断',en:'Hard IRQ',x:305,y:75,m:['interrupts.count_per_second']},{id:'soft',zh:'软中断',en:'SoftIRQ',x:575,y:170,m:['softirq.count_per_second']},{id:'cpu',zh:'CPU 执行',en:'CPU handling',x:845,y:170,m:['cpu.irq','cpu.softirq','cpu.usage']}],edges:[{a:'device',b:'irq',m:[],zh:'IRQ 次数',en:'IRQ events'},{a:'irq',b:'soft',m:[],zh:'软中断工作',en:'softirq work'},{a:'soft',b:'cpu',m:[],zh:'CPU softirq 时间',en:'CPU softirq time'}]}
+};
+
 let topologyScreen='overview',topologySelected='scheduler';
 function topologyLabel(item){return language==='en'?item.en:item.zh;}
-function topologyRead(metric){if(metric.startsWith('@process.')){const list=latestProcesses,status=list.length?'ok':'waiting';if(metric==='@process.count')return{value:list.length,unit:'processes',status};if(metric==='@process.cpu')return{value:list.reduce((n,p)=>n+(p.cpu_percent||0),0),unit:'percent',status};if(metric==='@process.rss')return{value:list.reduce((n,p)=>n+(p.rss_bytes||0),0),unit:'bytes',status};}let best=null;for(const[key,samples]of points){if(!key.startsWith(metric+'|'))continue;const p=samples.at(-1);if(!best||p.sequence>best.sequence)best=p;}return best?{value:best.y,unit:best.unit,status:best.status,metric}:null;}
-function topologyFormat(item){if(!item)return language==='en'?'Waiting':'等待样本';if(item.status==='waiting')return t('topologyWaiting');if(item.status!=='ok'||item.value==null)return item.status||'stale';if(item.unit==='bytes')return bytes(item.value);if(item.unit==='bytes/second')return bytes(item.value)+'/s';const n=Number(item.value);return(Number.isFinite(n)?(Math.abs(n)>=1000?n.toFixed(0):n.toFixed(2)):'—')+' '+item.unit;}
-function topologyMetricLabel(metric){return metric.replace(/^@process\./,'proc.').replace(/^process\./,'proc.').replace(/context_switches_per_second/g,'ctx/s').replace(/context_switches/g,'ctx').replace(/_bytes_per_second$/,' B/s').replace(/_bytes$/,' B').replace(/_per_second$/,'/s').replace(/_count$/,' count');}
-function topologySummary(model){const values=model.summary.map(topologyRead).filter(Boolean);if(!values.length)return{status:'waiting',value:language==='en'?'Waiting for samples':'等待样本'};const valid=values.find(v=>v.status==='ok'&&v.value!=null);const waiting=values.every(v=>v.status==='waiting');return{status:valid?'ok':waiting?'waiting':'warn',value:valid?topologyFormat(valid):topologyFormat(values[0])};}
-function topologyAddMetrics(metrics){let added=0;for(const metric of metrics){for(const key of points.keys())if(key.startsWith(metric+'|')&&!selected.includes(key)){selected.push(key);added++;}}if(added)queueRender();}
-function topologyElement(name,attrs={},text=''){const el=document.createElementNS('http://www.w3.org/2000/svg',name);for(const[k,v]of Object.entries(attrs))el.setAttribute(k,String(v));if(text)el.textContent=text;return el;}
-function topologyRenderOverview(){const host=$('topologyOverview');host.hidden=topologyScreen!=='overview';$('topologyDetail').hidden=topologyScreen!=='detail';if(topologyScreen!=='overview')return;host.replaceChildren();for(const[id,model]of Object.entries(topologyModels)){const state=topologySummary(model),button=element('button');button.type='button';button.className='topology-card';button.setAttribute('aria-label',topologyLabel(model)+': '+state.value+'; '+t('topologyOpen'));const head=element('span');head.className='topology-card-head';head.append(element('span',topologyLabel(model)));const status=element('span',state.status==='ok'?t('topologyReady'):state.status==='warn'?t('topologyPartial'):t('topologyWaiting'));status.className='topology-status';status.dataset.status=state.status==='waiting'?'off':state.status;head.append(status);const value=element('span',state.value);value.className='topology-card-value';const foot=element('span',model.summary.length+' '+t('topologyObserved')+' · '+t('topologyOpen'));foot.className='topology-status';button.append(head,value,foot);button.onclick=()=>{topologySelected=id;topologyScreen='detail';renderTopology();};host.append(button);}}
-function topologyRenderDiagram(){const model=topologyModels[topologySelected],host=$('topology'),width=1060,height=460,nodeW=190,nodeH=142,byId=new Map(model.nodes.map(n=>[n.id,n]));$('topologyName').textContent=topologyLabel(model);$('topologyDescription').textContent=topologyLabel(model.note);host.replaceChildren();const svg=topologyElement('svg',{viewBox:'0 0 '+width+' '+height,role:'img','aria-label':topologyLabel(model)}),defs=topologyElement('defs'),marker=topologyElement('marker',{id:'topology-arrow',markerWidth:8,markerHeight:8,refX:7,refY:3,orient:'auto'});marker.append(topologyElement('path',{d:'M0,0 L0,6 L7,3 z',fill:'#2582c5'}));defs.append(marker);svg.append(defs);
-for(const edge of model.edges){const a=byId.get(edge.a),b=byId.get(edge.b),fromX=a.x+nodeW,fromY=a.y+nodeH/2,toX=b.x,toY=b.y+nodeH/2,mid=(fromX+toX)/2,items=edge.m.map(topologyRead),active=items.find(v=>v&&v.status==='ok'),status=items.length===0?'off':active?'ok':items.some(Boolean)?'warn':'off',path=topologyElement('path',{d:'M'+fromX+' '+fromY+' C'+(mid-40)+' '+fromY+' '+(mid+40)+' '+toY+' '+toX+' '+toY}),group=topologyElement('g',{class:'topology-edge','data-status':status,tabindex:0,role:'button','aria-label':topologyLabel(edge)+' · '+(active?topologyFormat(active):t(items.length?'topologyMissing':'topologyNoBinding'))});path.setAttribute('marker-end','url(#topology-arrow)');group.append(path);const labelY=Math.min(a.y,b.y)-12;group.append(topologyElement('text',{x:mid,y:labelY,'text-anchor':'middle'},topologyLabel(edge)));group.append(topologyElement('text',{x:mid,y:labelY+16,'text-anchor':'middle'},active?topologyFormat(active):t(items.length?'topologyMissing':'topologyNoBinding')));group.dataset.metrics=edge.m.join(',');const open=()=>topologyAddMetrics(edge.m);group.onclick=open;group.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}};svg.append(group);}
-for(const node of model.nodes){const group=topologyElement('g',{class:'topology-node',tabindex:0,role:'button'}),rect=topologyElement('rect',{x:node.x,y:node.y,width:nodeW,height:nodeH}),items=node.m.map(metric=>({metric,item:topologyRead(metric)})),valid=items.filter(x=>x.item),status=!node.m.length?'off':valid.some(x=>x.item.status==='ok'&&x.item.value!=null)?'ok':valid.length?'warn':'off';group.dataset.status=status;group.setAttribute('aria-label',topologyLabel(node)+': '+(valid.length?valid.map(x=>topologyFormat(x.item)).join(', '):t(node.m.length?'topologyMissing':'topologyNoBinding')));group.append(rect,topologyElement('text',{x:node.x+12,y:node.y+23},topologyLabel(node)));group.append(topologyElement('line',{x1:node.x+10,y1:node.y+34,x2:node.x+nodeW-10,y2:node.y+34,stroke:'currentColor',opacity:.2}));for(const[ri,entry]of items.slice(0,4).entries()){group.append(topologyElement('text',{x:node.x+12,y:node.y+57+ri*19,class:'topology-row'},topologyMetricLabel(entry.metric)));group.append(topologyElement('text',{x:node.x+nodeW-12,y:node.y+57+ri*19,class:'topology-row','text-anchor':'end'},topologyFormat(entry.item)));}if(!items.length)group.append(topologyElement('text',{x:node.x+12,y:node.y+58,class:'topology-row topology-muted'},t('topologyNoBinding')));const open=()=>topologyAddMetrics(node.m);group.onclick=open;group.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}};svg.append(group);}host.append(svg);}
+function topologyRead(metric){
+  let best=null,bestKey=null;
+  for(const[key,samples]of points){
+    if(!key.startsWith(metric+'|'))continue;
+    const p=samples.at(-1);
+    if(p&&(!best||p.sequence>best.sequence)){best=p;bestKey=key;}
+  }
+  return best?{value:best.y,unit:best.unit,status:best.status||'ok',metric,key:bestKey}:null;
+}
+function topologyFormat(item){
+  if(!item)return language==='en'?'Waiting':'等待样本';
+  if(item.status==='waiting')return t('topologyWaiting');
+  if(item.status!=='ok'||item.value==null)return item.status||'stale';
+  if(item.unit==='bytes')return bytes(item.value);
+  if(item.unit==='bytes/second')return bytes(item.value)+'/s';
+  const n=Number(item.value);
+  return(Number.isFinite(n)?(Math.abs(n)>=1000?n.toFixed(0):n.toFixed(2)):'—')+(item.unit&&item.unit!=='1'?' '+item.unit:'');
+}
+function topologyMetricLabel(metric){
+  return metric.replace(/^@process\./,'proc.').replace(/^process\./,'proc.').replace(/context_switches_per_second/g,'ctx/s').replace(/context_switches/g,'ctx').replace(/_bytes_per_second$/,' B/s').replace(/_bytes$/,' B').replace(/_per_second$/,'/s').replace(/_count$/,' count');
+}
+function topologyShortMetric(metric){
+  return metric.replace(/^memory\./,'mem.').replace(/^network\./,'net.').replace(/^interrupts\./,'irq.').replace(/_bytes_per_second$/,'').replace(/_bytes$/,'').replace(/_per_second$/,'/s').replace(/^mem\.available$/,'avail').replace(/^cpu\.running$/,'run').replace(/^disk\.read$/,'rd').replace(/^disk\.write$/,'wr').replace(/^net\.tx$/,'tx').replace(/^net\.rx$/,'rx').replace(/^softirq\.count\/s$/,'softirq');
+}
+function topologySummary(model){
+  const items=model.summary.map(m=>({metric:m,item:topologyRead(m)})).filter(x=>x.item);
+  if(!items.length)return{status:'waiting',value:language==='en'?'Waiting':'等待样本',secondary:'',key:null};
+  const valids=items.filter(x=>x.item.status==='ok'&&x.item.value!=null);
+  const primary=valids[0]||items[0];
+  const secondary=valids.length>1?topologyShortMetric(valids[1].metric)+' '+topologyFormat(valids[1].item):'';
+  const waiting=items.every(x=>x.item.status==='waiting');
+  return{
+    status:valids.length?(items.length<model.summary.length&&valids.length<items.length?'warn':'ok'):waiting?'waiting':'warn',
+    value:topologyFormat(primary.item),
+    secondary,
+    key:primary.item.key
+  };
+}
+function topologyAddMetrics(metrics){
+  let added=0;
+  for(const metric of metrics){
+    for(const key of points.keys())if(key.startsWith(metric+'|')&&!selected.includes(key)){selected.push(key);added++;}
+  }
+  if(added)queueRender();
+}
+function topologyElement(name,attrs={},text=''){
+  const el=document.createElementNS('http://www.w3.org/2000/svg',name);
+  for(const[k,v]of Object.entries(attrs))el.setAttribute(k,String(v));
+  if(text)el.textContent=text;
+  return el;
+}
+function topologySparkSVG(key,colorVar){
+  const w=48,h=15,svg=topologyElement('svg',{width:w,height:h,viewBox:`0 0 ${w} ${h}`,class:'topology-spark','aria-hidden':'true'});
+  const raw=(key?points.get(key):null)||[];
+  const pts=raw.slice(-16).map(p=>p.y).filter(v=>v!=null&&Number.isFinite(v));
+  if(pts.length<2){
+    svg.append(topologyElement('line',{x1:0,y1:h-3,x2:w,y2:h-3,stroke:'var(--hairline-strong)','stroke-width':1.2,'stroke-dasharray':'2 2'}));
+    return svg;
+  }
+  const min=Math.min(...pts),max=Math.max(...pts),span=(max-min)||1;
+  const coords=pts.map((v,i)=>{
+    const x=(i/(pts.length-1))*w;
+    const y=h-2-((v-min)/span)*(h-4);
+    return x.toFixed(1)+','+y.toFixed(1);
+  }).join(' ');
+  svg.append(topologyElement('polyline',{fill:'none',stroke:`var(${colorVar})`,'stroke-width':1.4,points:coords}));
+  return svg;
+}
+function topologyRenderOverview(){
+  const host=$('topologyOverview');
+  host.hidden=topologyScreen!=='overview';
+  $('topologyDetail').hidden=topologyScreen!=='detail';
+  if(topologyScreen!=='overview')return;
+  host.replaceChildren();
+  for(const[id,model]of Object.entries(topologyModels)){
+    const state=topologySummary(model);
+    const button=element('button');
+    button.type='button';
+    button.className='topology-card';
+    button.dataset.status=state.status==='waiting'?'off':state.status;
+    button.setAttribute('aria-label',topologyLabel(model)+': '+state.value+'; '+t('topologyOpen'));
+    const head=element('span');head.className='topology-card-head';
+    const title=element('span',topologyLabel(model));title.className='topology-card-name';
+    const status=element('span',state.status==='ok'?t('topologyReady'):state.status==='warn'?t('topologyPartial'):t('topologyWaiting'));
+    status.className='topology-status';
+    status.dataset.status=state.status==='waiting'?'off':state.status;
+    head.append(title,status);
+    const mid=element('span');mid.className='topology-card-mid';
+    const value=element('span',state.value);value.className='topology-card-value';
+    mid.append(value,topologySparkSVG(state.key,model.color||'--accent'));
+    const foot=element('span');foot.className='topology-card-foot';
+    const sub=element('span',state.secondary||(model.summary.length+' '+t('topologyObserved')));sub.className='topology-card-sub';
+    const arrow=element('span',t('topologyOpen')+' →');
+    foot.append(sub,arrow);
+    button.append(head,mid,foot);
+    button.onclick=()=>{topologySelected=id;topologyScreen='detail';renderTopology();};
+    host.append(button);
+  }
+}
+function topologyRenderDiagram(){
+  const model=topologyModels[topologySelected],host=$('topology'),width=1060,height=440,nodeW=190,nodeH=138,byId=new Map(model.nodes.map(n=>[n.id,n]));
+  $('topologyName').textContent=topologyLabel(model);
+  $('topologyDescription').textContent=topologyLabel(model.note);
+  host.replaceChildren();
+  const svg=topologyElement('svg',{viewBox:'0 0 '+width+' '+height,role:'img','aria-label':topologyLabel(model)});
+  const defs=topologyElement('defs'),marker=topologyElement('marker',{id:'topology-arrow',markerWidth:8,markerHeight:8,refX:7,refY:3,orient:'auto'});
+  marker.append(topologyElement('path',{d:'M0,0 L0,6 L7,3 z',fill:'var(--accent)'}));
+  defs.append(marker);svg.append(defs);
+  for(const edge of model.edges){
+    const a=byId.get(edge.a),b=byId.get(edge.b),fromX=a.x+nodeW,fromY=a.y+nodeH/2,toX=b.x,toY=b.y+nodeH/2,mid=(fromX+toX)/2;
+    const items=edge.m.map(topologyRead),active=items.find(v=>v&&v.status==='ok'),status=items.length===0?'off':active?'ok':items.some(Boolean)?'warn':'off';
+    const path=topologyElement('path',{d:'M'+fromX+' '+fromY+' C'+(mid-40)+' '+fromY+' '+(mid+40)+' '+toY+' '+toX+' '+toY});
+    const group=topologyElement('g',{class:'topology-edge','data-status':status,tabindex:0,role:'button','aria-label':topologyLabel(edge)+' · '+(active?topologyFormat(active):t(items.length?'topologyMissing':'topologyNoBinding'))});
+    path.setAttribute('marker-end','url(#topology-arrow)');
+    group.append(path);
+    const labelY=Math.min(a.y,b.y)-12;
+    group.append(topologyElement('text',{x:mid,y:labelY,'text-anchor':'middle'},topologyLabel(edge)));
+    group.append(topologyElement('text',{x:mid,y:labelY+16,'text-anchor':'middle'},active?topologyFormat(active):t(items.length?'topologyMissing':'topologyNoBinding')));
+    group.dataset.metrics=edge.m.join(',');
+    const open=()=>topologyAddMetrics(edge.m);
+    group.onclick=open;
+    group.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}};
+    svg.append(group);
+  }
+  for(const node of model.nodes){
+    const group=topologyElement('g',{class:'topology-node',tabindex:0,role:'button'});
+    const rect=topologyElement('rect',{x:node.x,y:node.y,width:nodeW,height:nodeH});
+    const items=node.m.map(metric=>({metric,item:topologyRead(metric)})),valid=items.filter(x=>x.item);
+    const status=!node.m.length?'off':valid.some(x=>x.item.status==='ok'&&x.item.value!=null)?'ok':valid.length?'warn':'off';
+    group.dataset.status=status;
+    group.setAttribute('aria-label',topologyLabel(node)+': '+(valid.length?valid.map(x=>topologyFormat(x.item)).join(', '):t(node.m.length?'topologyMissing':'topologyNoBinding')));
+    group.append(rect,topologyElement('text',{x:node.x+12,y:node.y+23},topologyLabel(node)));
+    group.append(topologyElement('line',{x1:node.x+10,y1:node.y+34,x2:node.x+nodeW-10,y2:node.y+34,stroke:'var(--hairline-strong)'}));
+    for(const[ri,entry]of items.slice(0,4).entries()){
+      group.append(topologyElement('text',{x:node.x+12,y:node.y+57+ri*19,class:'topology-row'},topologyMetricLabel(entry.metric)));
+      group.append(topologyElement('text',{x:node.x+nodeW-12,y:node.y+57+ri*19,class:'topology-row','text-anchor':'end'},topologyFormat(entry.item)));
+    }
+    if(!items.length)group.append(topologyElement('text',{x:node.x+12,y:node.y+58,class:'topology-row topology-muted'},t('topologyNoBinding')));
+    const open=()=>topologyAddMetrics(node.m);
+    group.onclick=open;
+    group.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}};
+    svg.append(group);
+  }
+  host.append(svg);
+}
 function renderTopology(){topologyRenderOverview();if(topologyScreen==='detail')topologyRenderDiagram();}
-const renderWithTopology=render;render=()=>{renderTopology();renderWithTopology();};
+const renderWithTopology=render;
+render=()=>{renderTopology();renderWithTopology();};
 $('topologyBack').onclick=()=>{topologyScreen='overview';renderTopology();};
 renderTopology();
-</script></body></html>
+
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='Escape'&&topologyScreen==='detail'){$('topologyBack').click();return;}
+  if(e.target&&e.target.closest('input,select,textarea'))return;
+  if(e.key==='1')switchTab('overview');
+  else if(e.key==='2')switchTab('process');
+  else if(e.key==='3')switchTab('trace');
+  else if(e.key==='/'){e.preventDefault();switchTab('process');$('search').focus();}
+  else if(e.key==='c'){$('connectionConfig').open=!$('connectionConfig').open;}
+});
+</script>
+</body>
+</html>
