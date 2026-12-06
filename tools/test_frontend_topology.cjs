@@ -19,7 +19,19 @@ const http = require('node:http');
     page.on('request', request => requests.push(new URL(request.url()).pathname));
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.waitForSelector('#topologyOverview .topology-card');
-    assert.equal(await page.locator('#topologyOverview .topology-card').count(), 7);
+    assert.equal(await page.locator('#topologyOverview .topology-card').count(), 6);
+    const topologyAudit = await page.evaluate(() => {
+      const ids = Object.keys(topologyModels);
+      const bindings = ids.flatMap(id => topologyModels[id].nodes.flatMap(node => node.m).concat(topologyModels[id].edges.flatMap(edge => edge.m)));
+      const edgeBindings = ids.flatMap(id => topologyModels[id].edges.flatMap(edge => edge.m));
+      const forbiddenNodeBindings = ['scheduler:tasks', 'scheduler:queue', 'memory:tasks', 'vfs:app', 'vfs:device', 'block:read', 'block:write', 'block:queue', 'network:app', 'network:queue', 'irq:device']
+        .flatMap(key => { const [id, nodeId] = key.split(':'); return topologyModels[id].nodes.find(node => node.id === nodeId)?.m ?? []; });
+      return { ids, bad: bindings.filter(metric => /process\.|trace\.|pid|tid|@process/i.test(metric)), edgeBindings, forbiddenNodeBindings };
+    });
+    assert.deepEqual(topologyAudit.ids, ['scheduler', 'memory', 'vfs', 'block', 'network', 'irq']);
+    assert.deepEqual(topologyAudit.bad, []);
+    assert.deepEqual(topologyAudit.edgeBindings, []);
+    assert.deepEqual(topologyAudit.forbiddenNodeBindings, []);
     await page.selectOption('#language', 'en');
     await page.evaluate(() => {
       points.set('network.rx_bytes_per_second|eth0', [{ x: 1, y: 10240, unit: 'bytes/second', status: 'ok', sequence: 1 }]);
@@ -36,7 +48,7 @@ const http = require('node:http');
     assert.equal(await page.locator('#topologyDetail').isVisible(), true);
     await page.locator('#topologyBack').click();
     assert.equal(await page.locator('#topologyOverview').isVisible(), true);
-    for (const name of ['Scheduler', 'Memory', 'VFS / Filesystem', 'Block I/O', 'Networking', 'IRQ / SoftIRQ', 'Processes / Threads']) {
+    for (const name of ['Scheduler', 'Memory', 'VFS / Filesystem', 'Block I/O', 'Networking', 'IRQ / SoftIRQ']) {
       await page.getByRole('button', { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).click();
       assert.equal(await page.locator('#topology .topology-node').count(), 4);
       assert.equal(await page.locator('#topology .topology-edge').count(), 3);
@@ -48,5 +60,5 @@ const http = require('node:http');
     await browser.close();
     server.close();
   }
-  console.log('前端子系统数据流图验证通过：七个子系统概览、独立组件图、键盘交互和无 daemon 架构请求。');
+  console.log('前端子系统数据流图验证通过：六个子系统概览、独立组件图、键盘交互和无 daemon 架构请求。');
 })().catch(error => { console.error(error); process.exitCode = 1; });

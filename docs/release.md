@@ -11,6 +11,8 @@
 - 在同一干净提交上执行项目测试及四架构交叉构建。记录提交 ID、工具链版本和验收结果。
 - 使用项目长期维护的 Ed25519 发布私钥。仅在受控发布环境访问私钥，通过独立可信渠道分发公钥。
 - `Cargo.toml` 版本与准备发布的 tag 对应。API 与 schema 版本独立于软件版本。
+- 每完成一个小功能，软件版本 `x.y.z` 的 `z` 加 1；二进制和前端使用同一个软件版本。单纯修正文档不递增。发布前先完成测试、签名和产物核对，不把版本号递增等同于已经发布。
+- 每次 `y` 增加时将 `z` 归零；完成本指南的构建、测试和签名校验后创建对应 GitHub Release。Pages 只部署已发布 Release 的签名前端，因此未发布的 patch 功能不会立即出现在在线网页。
 - Pages 配置为部署静态目录；不要在部署时再次改写或注入 HTML。
 
 ## 本地组装
@@ -20,7 +22,7 @@ Python 3.11+ 与 OpenSSL 仅运行在开发机。示例中的目录、公钥和�
 ```sh
 python3 tools/release_frontend.py build \
   --key /安全目录/release.key \
-  --version 0.1.0 --build-id COMMIT_ID \
+  --version RELEASE_VERSION --build-id COMMIT_ID \
   --output /发布工作目录/frontend
 
 python3 tools/package_release.py \

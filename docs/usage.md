@@ -4,7 +4,7 @@
 
 面向嵌入式 Linux 的 procfs 性能分析工具。Rust 二进制直接采集，不依赖 sysstat 或 BusyBox。网页为独立单体 HTML，设备只提供 API。
 
-当前为 0.1.0 开发版。CLI、P0 指标、daemon、trace、SQLite 可选写入与前端已有初版实现；完整验收仍按 openspec/changes/procface-v1-foundation/tasks.md 推进。
+当前工作版本为 0.1.1；已发布版本见发布指南。CLI、P0 指标、daemon、trace、SQLite 可选写入与前端已有初版实现；完整验收仍按 openspec/changes/procface-v1-foundation/tasks.md 推进。
 
 ## 构建
 
@@ -81,7 +81,7 @@ SQLite 保留期按可确认的 uptime 累计，不依赖 RTC。同一 Linux boo
 以下工具只运行在开发机，需要 Python 与 OpenSSL：
 
 ~~~sh
-python3 tools/release_frontend.py build --key /安全路径/release.key --version 0.1.0 --build-id COMMIT_ID
+python3 tools/release_frontend.py build --key /安全路径/release.key --version RELEASE_VERSION --build-id COMMIT_ID
 python3 tools/release_frontend.py verify --html dist/procface-web.html --manifest dist/frontend-manifest.json --public-key 可信Base64公钥
 ~~~
 

@@ -2,6 +2,8 @@
 
 采用 OpenSpec `spec-driven` Markdown 工作流。规格内容以中文为主，保留工具要求的 Requirement、Scenario 等结构标记。
 
+先看 [ProcFace 功能地图](../docs/product-map.md)，了解产品功能区、当前主线、待审核事项和 change 之间的重叠；本页用于继续查阅 OpenSpec 结构。
+
 ## 当前实施计划
 
 统一计划位于 `changes/procface-v1-foundation/`：proposal 说明范围，design 说明架构，specs 定义可验证行为，tasks 跟踪实现。当前仍处于规划阶段，文档通过校验不代表功能已经实现。

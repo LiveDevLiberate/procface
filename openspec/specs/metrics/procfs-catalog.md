@@ -2,6 +2,8 @@
 
 本文根据 Linux kernel 官方 `/proc` 文档整理可采集内容。procfs 文件和字段会随内核版本、配置、架构、命名空间和挂载选项变化；实现必须做能力探测，不能把某个发行版上的完整文件树当成保证。参考：[The /proc Filesystem](https://docs.kernel.org/filesystems/proc.html)、[PSI](https://docs.kernel.org/accounting/psi.html)。
 
+本目录描述 procfs 可提供的数据范围和候选来源，不表示这些字段都已由 ProcFace 实现。当前实现以 `src/metric-catalog.tsv`、`src/collector.rs`、`src/p1.rs` 和 `src/trace.rs` 为准；子系统 ASCII 审核稿只纳入能对应到本目录所列 procfs 数据的实体/数据结构，并注明候选或已实现状态。
+
 ## 分层策略
 
 - **P0 基础**：嵌入式设备最常见，默认采集或低成本开启。

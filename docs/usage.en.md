@@ -4,7 +4,7 @@
 
 A procfs performance analysis tool for embedded Linux. The Rust binary collects data directly, without sysstat or BusyBox commands. The frontend is a standalone HTML file; the device serves only APIs.
 
-Version 0.1.0 is a development release. Initial implementations include the CLI, P0 metrics, daemon, single-process Trace, optional SQLite storage and frontend. Acceptance work is tracked in `openspec/changes/procface-v1-foundation/tasks.md`.
+The current working version is 0.1.1; see the release guide for published versions. Initial implementations include the CLI, P0 metrics, daemon, single-process Trace, optional SQLite storage and frontend. Acceptance work is tracked in `openspec/changes/procface-v1-foundation/tasks.md`.
 
 ## Build
 
@@ -83,7 +83,7 @@ SQLite retention uses confirmed elapsed uptime rather than RTC. Restarting the d
 These tools run only on the development machine and require Python and OpenSSL:
 
 ```sh
-python3 tools/release_frontend.py build --key /secure/path/release.key --version 0.1.0 --build-id COMMIT_ID
+python3 tools/release_frontend.py build --key /secure/path/release.key --version RELEASE_VERSION --build-id COMMIT_ID
 python3 tools/release_frontend.py verify --html dist/procface-web.html --manifest dist/frontend-manifest.json --public-key TRUSTED_BASE64_KEY
 ```
 

@@ -9,6 +9,8 @@ The public repository is [LiveDevLiberate/procface](https://github.com/LiveDevLi
 - Test and cross-build all four architectures from the same clean commit. Record the commit, toolchain and results.
 - Access the project's long-lived Ed25519 private key only in a controlled release environment. Distribute the public key through an independently trusted channel.
 - Match the release tag to `Cargo.toml`. API and schema versions are independent of software versions.
+- Increment the patch component `z` of `x.y.z` for each completed small feature. Use the same software version for the binary and frontend. Documentation-only edits do not increment it. A version bump alone does not constitute a release; run tests, sign, and verify artifacts first.
+- Reset `z` to zero whenever `y` increases. After the builds, tests, and signature checks in this guide pass, create the matching GitHub Release. Pages deploys only signed frontend files from published Releases, so unpublished patch features do not appear online immediately.
 - Deploy a static Pages directory without rewriting or injecting HTML.
 
 The configured public key is `U30NiFFqHG7qq96W1V34mHuPxs23qFiVp7R6eYw6gkQ=`. Confirm this trust root with the maintainer before configuring a daemon.
@@ -20,7 +22,7 @@ Python 3.11+ and OpenSSL run on the development machine only. Replace example pa
 ```sh
 python3 tools/release_frontend.py build \
   --key /secure/path/release.key \
-  --version 0.1.0 --build-id COMMIT_ID \
+  --version RELEASE_VERSION --build-id COMMIT_ID \
   --output /release-work/frontend
 
 python3 tools/package_release.py \

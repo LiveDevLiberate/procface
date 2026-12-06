@@ -11,7 +11,7 @@
 - 交付形态为 Rust 二进制；release 优先使用静态 musl，不要求目标设备安装 Rust、Python、Node.js 或额外运行时。构建必须明确 libc、链接方式和最低内核 ABI。正式 Rust 目标为 `armv7-unknown-linux-musleabihf`、`aarch64-unknown-linux-musl`、`riscv64gc-unknown-linux-musl` 和 `x86_64-unknown-linux-musl`；`i686-unknown-linux-musl` 为可选目标。
 - BusyBox 版本暂未锁定，必须建立目标设备版本矩阵并验证 ash/awk/sleep 行为；BusyBox 不是 Rust daemon 的运行时依赖。
 - 系统进程列表默认仅包含当前用户可见的进程；禁止默认扫描全部用户进程。单进程深度追踪必须显式指定 PID。
-- 默认只写 stdout/stderr；不要求 root，不依赖 systemd、Python、jq、sysfs 或数据库。设备端持久化默认关闭；SQLite 仅作为显式可配置的独立构建能力，默认关闭。
+- 默认只写 stdout/stderr；不要求 root，不依赖 systemd、Python、jq 或数据库。CLI 与核心 procfs 采集不要求 sysfs；daemon 可选读取 sysfs 提供只读存储设备清单，sysfs 缺失不得影响 procfs 采集或服务启动。设备端持久化默认关闭；SQLite 仅作为显式可配置的独立构建能力，默认关闭。
 - 首版支持 table、TSV、JSON 和 JSONL，使用 ProcFace 原生命令和参数，不复制 sysstat 命令格式。
 - 所有指标缺失、权限不足、解析失败和计数器重置都必须显式表达，不能填 0 伪装有效数据。
 - 命令统一使用 `procface`；构建能力通过 `--help` 的特性清单公开，不通过不同命令名区分版本。
