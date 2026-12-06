@@ -26,6 +26,52 @@ const fixture=async()=>{
 
 const fixtureSource='('+fixture.toString()+')()';
 
+const focusSnapshot=(page,containerSel)=>page.evaluate(containerSel=>{
+ const el=document.activeElement,box=document.querySelector(containerSel);
+ if(!el||!box)return null;
+ const inside=el===box||box.contains(el);
+ if(!inside)return {inside:false,tag:el.tagName,id:el.id||''};
+ const r=el.getBoundingClientRect();
+ const ring={left:r.left-4,top:r.top-4,right:r.right+4,bottom:r.bottom+4};
+ let clipped=null;
+ for(let a=el.parentElement;a;a=a.parentElement){
+  const s=getComputedStyle(a);
+  if(s.overflowX==='visible'&&s.overflowY==='visible')continue;
+  const ar=a.getBoundingClientRect();
+  if(ring.left<ar.left-0.5||ring.top<ar.top-0.5||ring.right>ar.right+0.5||ring.bottom>ar.bottom+0.5){
+   clipped=a.id||String(a.className||a.tagName);break;
+  }
+ }
+ const cs=getComputedStyle(el);
+ const shape=el.querySelector?.('rect,path');
+ return {inside:true,id:el.id||'',tag:el.tagName,cls:String(el.className?.baseVal??el.className??''),
+  focusVisible:el.matches(':focus-visible'),outlineWidth:cs.outlineWidth,outlineOffset:cs.outlineOffset,
+  outlineColor:cs.outlineColor,clipped,scrollLeft:Math.round(box.scrollLeft),scrollTop:Math.round(box.scrollTop),
+  shapeStroke:shape?getComputedStyle(shape).strokeWidth:null,
+  inViewport:r.left>=0&&r.right<=window.innerWidth&&r.top>=0&&r.bottom<=window.innerHeight};
+},containerSel);
+
+const tabFocusEvidence=async(page,{containerSel,innerSel})=>{
+ const out={};
+ await page.evaluate(()=>{document.activeElement?.blur();});
+ for(let i=0;i<120;i++){
+  await page.keyboard.press('Tab');
+  const snap=await focusSnapshot(page,containerSel);
+  if(snap&&snap.inside){out.container={presses:i+1,...snap};break;}
+ }
+ if(innerSel&&out.container){
+  for(let i=0;i<120;i++){
+   await page.keyboard.press('Tab');
+   const hit=await page.evaluate(({containerSel,innerSel})=>{
+    const el=document.activeElement,box=document.querySelector(containerSel);
+    return !!(el&&box&&el.matches(innerSel)&&box.contains(el));
+   },{containerSel,innerSel});
+   if(hit){out.inner={presses:i+1,...await focusSnapshot(page,containerSel)};break;}
+  }
+ }
+ return out;
+};
+
 (async()=>{
  const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end(fs.readFileSync(html));});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -182,14 +228,136 @@ const fixtureSource='('+fixture.toString()+')()';
     $('topologyBack').click();
     return {process,topology};
    });
+   const busyState=await page.evaluate(async()=>{
+    const raf=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    const settle=()=>new Promise(r=>setTimeout(r,20));
+    const parse=s=>{const m=/rgba?\(([^)]+)\)/.exec(s||'');if(!m)return null;const p=m[1].split(/[ ,\/]+/).filter(Boolean).map(Number);return[p[0],p[1],p[2],p[3]??1];};
+    const over=(f,b)=>f[3]>=1?[f[0],f[1],f[2],1]:[f[0]*f[3]+b[0]*(1-f[3]),f[1]*f[3]+b[1]*(1-f[3]),f[2]*f[3]+b[2]*(1-f[3]),1];
+    const lum=c=>{const f=v=>{v/=255;return v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4;};return 0.2126*f(c[0])+0.7152*f(c[1])+0.0722*f(c[2]);};
+    const ratio=(a,b)=>{const x=lum(a),y=lum(b);return Math.round(((Math.max(x,y)+0.05)/(Math.min(x,y)+0.05))*100)/100;};
+    const base=parse(getComputedStyle(document.body).backgroundColor);
+    const page=base&&base[3]>=1?base:[255,255,255,1];
+    const paint=el=>{
+      const chain=[];for(let n=el;n;n=n.parentElement)chain.unshift(n);
+      let alpha=1,inner=page;
+      for(const n of chain){
+        const s=getComputedStyle(n),o=parseFloat(s.opacity);
+        if(Number.isFinite(o)&&o<1)alpha*=o;
+        const bg=parse(s.backgroundColor);
+        if(bg&&bg[3]>0)inner=over(bg,inner);
+      }
+      const cs=getComputedStyle(el);
+      return {alpha,inner,color:parse(cs.color),border:parse(cs.borderTopColor)};
+    };
+    const ratioOf=(el,c)=>{
+      const p=paint(el),fg=over(c,p.inner);
+      return {ratio:ratio(over([fg[0],fg[1],fg[2],p.alpha],page),over([p.inner[0],p.inner[1],p.inner[2],p.alpha],page)),
+        alpha:p.alpha,color:'rgb('+c.slice(0,3).map(Math.round).join(', ')+')'};
+    };
+    const text=el=>ratioOf(el,paint(el).color);
+    const border=el=>ratioOf(el,paint(el).border);
+    const bar=$('historyToolbar');
+    const origRefresh=window.refreshSessions;
+    let finishRefresh=null;
+    window.refreshSessions=()=>new Promise(r=>{finishRefresh=r;});
+    $('refreshHistory').click();
+    await raf();
+    const history={
+      busy:bar.dataset.busy==='true',
+      opacity:getComputedStyle(bar).opacity,
+      shadow:getComputedStyle(bar).boxShadow,
+      texts:{refreshHistory:text($('refreshHistory')),clearHistory:text($('clearHistory')),historyState:text($('historyState')),label:text(document.querySelector('#historyToolbar label span'))},
+      borders:{historySession:border($('historySession')),format:border($('format'))}
+    };
+    finishRefresh();
+    window.refreshSessions=origRefresh;
+    await raf();await settle();
+    history.cleared=bar.dataset.busy===undefined;
+    const traceBar=$('traceToolbar');
+    const origApi=window.api;
+    const defer=()=>{let resolve,reject;const promise=new Promise((res,rej)=>{resolve=res;reject=rej;});return{promise,resolve,reject};};
+    const response=value=>({json:async()=>value});
+    const showState=async state=>{showTrace({state,options:{pid:42},identity:{pid:42,starttime_ticks:123}});await raf();};
+    const lifecycle={};
+    await showState('stopped');
+    let req=defer();window.api=()=>req.promise;
+    $('startTrace').click();await raf();
+    lifecycle.startSuccessBusy=traceBar.dataset.busy==='true';
+    lifecycle.startText=text($('startTrace'));
+    lifecycle.startBorders={pid:border($('pid')),interval:border($('traceInterval'))};
+    req.resolve(response({state:'running',options:{pid:42}}));await raf();await settle();
+    lifecycle.startSuccessCleared=traceBar.dataset.busy===undefined;
+    await showState('stopped');
+    req=defer();window.api=()=>req.promise;
+    $('startTrace').click();await raf();
+    lifecycle.startFailBusy=traceBar.dataset.busy==='true';
+    req.reject(new Error('trace start failed'));await raf();await settle();
+    lifecycle.startFailCleared=traceBar.dataset.busy===undefined;
+    lifecycle.startFailMessage=$('message').textContent.includes('trace start failed');
+    await showState('stopping');
+    req=defer();window.api=()=>req.promise;
+    $('stopTrace').click();await raf();
+    lifecycle.stopSuccessBusy=traceBar.dataset.busy==='true';
+    req.resolve(response({state:'stopped',options:{pid:42}}));await raf();await settle();
+    lifecycle.stopSuccessCleared=traceBar.dataset.busy===undefined;
+    await showState('stopping');
+    req=defer();window.api=()=>req.promise;
+    $('stopTrace').click();await raf();
+    lifecycle.stopFailBusy=traceBar.dataset.busy==='true';
+    req.reject(new Error('trace stop failed'));await raf();await settle();
+    lifecycle.stopFailCleared=traceBar.dataset.busy===undefined;
+    lifecycle.stopFailMessage=$('message').textContent.includes('trace stop failed');
+    await showState('running');
+    lifecycle.runningSpanBusy=$('traceState').dataset.busy==='true';
+    const stale=defer();window.api=()=>stale.promise;
+    $('stopTrace').click();await raf();
+    lifecycle.disconnectBeforeBusy=traceBar.dataset.busy==='true';
+    stopConnection();await raf();
+    lifecycle.disconnectCleared=traceBar.dataset.busy===undefined;
+    lifecycle.disconnectSpanCleared=$('traceState').dataset.busy===undefined;
+    lifecycle.disconnected=connected===false;
+    connected=true;generation++;
+    await showState('stopped');
+    const newer=defer();window.api=()=>newer.promise;
+    $('startTrace').click();await raf();
+    lifecycle.reconnectBusy=traceBar.dataset.busy==='true';
+    stale.reject(new Error('stale trace request'));await raf();await settle();
+    lifecycle.staleRejectKeepsNewBusy=traceBar.dataset.busy==='true';
+    newer.resolve(response({state:'running',options:{pid:42}}));await raf();await settle();
+    lifecycle.reconnectCleared=traceBar.dataset.busy===undefined;
+    await showState('stopped');
+    const overlap=[defer(),defer()];let overlapIndex=0;
+    window.api=()=>overlap[overlapIndex++].promise;
+    $('startTrace').click();$('startTrace').click();await raf();
+    lifecycle.overlapBusy=traceBar.dataset.busy==='true';
+    overlap[0].resolve(response({state:'running',options:{pid:42}}));await raf();await settle();
+    lifecycle.overlapFirstDoneKeepsBusy=traceBar.dataset.busy==='true';
+    overlap[1].resolve(response({state:'running',options:{pid:42}}));await raf();await settle();
+    lifecycle.overlapCleared=traceBar.dataset.busy===undefined;
+    window.api=origApi;
+    connected=true;
+    showTrace({state:'running',options:{pid:42},identity:{pid:42,starttime_ticks:123}});
+    render();await raf();
+    return {history,lifecycle};
+   });
+   await page.setViewportSize({width:375,height:812});
+   await page.evaluate(()=>{switchTab('process');document.activeElement?.blur();});
+   await page.waitForTimeout(120);
+   await page.locator('#label-process').click();
+   const keyboard={process:await tabFocusEvidence(page,{containerSel:'#processScroll',innerSel:'.tbl-act'})};
+   await page.evaluate(()=>{switchTab('overview');document.activeElement?.blur();});
+   await page.waitForTimeout(120);
+   await page.locator('.topology-card').first().click();
+   await page.waitForTimeout(160);
+   keyboard.topology=await tabFocusEvidence(page,{containerSel:'#topology',innerSel:'.topology-edge, .topology-node'});
    assert.deepEqual(errors,[]);
-   evidence[scheme]={empty,raw:{...raw,widths},hints:{wide,narrow}};
+   evidence[scheme]={empty,raw:{...raw,widths},hints:{wide,narrow},busy:busyState,keyboard};
    await context.close();
   }
   const fail=[];
   const check=(label,ok,detail)=>{if(!ok)fail.push(label+(detail===undefined?'':' → '+detail));};
   for(const scheme of ['light','dark']){
-   const {empty,raw,hints}=evidence[scheme];
+   const {empty,raw,hints,busy:busyState,keyboard}=evidence[scheme];
    for(const [name,value]of Object.entries(raw.text))check(`${scheme} 文本对比度 ${name}`,value>=4.5,value);
    check(`${scheme} 消息错误文本`,raw.messageCheck.contrast>=4.5,raw.messageCheck.contrast);
    check(`${scheme} 消息错误符号`,(raw.messageCheck.symbol||'').includes('■'),raw.messageCheck.symbol);
@@ -206,7 +374,7 @@ const fixtureSource='('+fixture.toString()+')()';
      check(`${scheme} 状态字号 ${name}`,f.size==='11px',f.size);
      check(`${scheme} 状态行高 ${name}`,Math.abs(parseFloat(f.line)-11*1.35)<=0.3,f.line);
    }
-   check(`${scheme} 忙碌条透明度`,Number(raw.busy.opacity)===0.8,raw.busy.opacity);
+   check(`${scheme} 忙碌容器不降低透明度`,raw.busy.opacity==='1',raw.busy.opacity);
    check(`${scheme} 忙碌条 accent 内阴影`,/inset/.test(raw.busy.shadow)&&/2px/.test(raw.busy.shadow),raw.busy.shadow);
    check(`${scheme} 忙碌省略号`,raw.busy.suffix==='…'||raw.busy.suffix==='"…"',raw.busy.suffix);
    for(const [name,f]of Object.entries(raw.focusCheck)){
@@ -243,7 +411,39 @@ const fixtureSource='('+fixture.toString()+')()';
      check(`${scheme} 375 ${name} 提示间距`,h.marginTop==='6px',h.marginTop);
      check(`${scheme} 375 ${name} 页面横向溢出`,h.pageOverflow<=0,h.pageOverflow);
    }
-   evidence[scheme].report={text:raw.text,message:raw.messageCheck.contrast,controls:raw.controls,pairs:raw.pairs,curves:raw.curves,widths:raw.widths};
+   check(`${scheme} 忙碌态历史容器不衰减透明度`,busyState.history.opacity==='1',busyState.history.opacity);
+   check(`${scheme} 忙碌态历史容器提示条`,/inset/.test(busyState.history.shadow)&&/2px/.test(busyState.history.shadow),busyState.history.shadow);
+   check(`${scheme} 忙碌态历史容器标记出现`,busyState.history.busy===true,busyState.history.busy);
+   check(`${scheme} 忙碌态历史容器标记清理`,busyState.history.cleared===true,busyState.history.cleared);
+   for(const [name,t]of Object.entries(busyState.history.texts)){
+     check(`${scheme} 忙碌态启用文字 ${name} 对比度`,t.ratio>=4.5,t.ratio);
+     check(`${scheme} 忙碌态启用文字 ${name} 祖先透明度`,t.alpha===1,t.alpha);
+   }
+   for(const [name,b]of Object.entries(busyState.history.borders)){
+     check(`${scheme} 忙碌态启用边界 ${name} 对比度`,b.ratio>=3,b.ratio);
+     check(`${scheme} 忙碌态启用边界 ${name} 祖先透明度`,b.alpha===1,b.alpha);
+   }
+   for(const [name,b]of Object.entries(busyState.lifecycle.startBorders)){
+     check(`${scheme} 忙碌态 Trace 边界 ${name} 对比度`,b.ratio>=3,b.ratio);
+     check(`${scheme} 忙碌态 Trace 边界 ${name} 祖先透明度`,b.alpha===1,b.alpha);
+   }
+   check(`${scheme} 忙碌态 Trace 启用文字对比度`,busyState.lifecycle.startText.ratio>=4.5,busyState.lifecycle.startText.ratio);
+   for(const flag of ['startSuccessBusy','startSuccessCleared','startFailBusy','startFailCleared','startFailMessage',
+     'stopSuccessBusy','stopSuccessCleared','stopFailBusy','stopFailCleared','stopFailMessage',
+     'runningSpanBusy','disconnectBeforeBusy','disconnectCleared','disconnectSpanCleared','disconnected',
+     'reconnectBusy','staleRejectKeepsNewBusy','reconnectCleared','overlapBusy','overlapFirstDoneKeepsBusy','overlapCleared'])
+     check(`${scheme} Trace 忙碌生命周期 ${flag}`,busyState.lifecycle[flag]===true,busyState.lifecycle[flag]);
+   for(const [name,ev]of [['process',keyboard.process.container],['processInner',keyboard.process.inner],['topology',keyboard.topology.container],['topologyInner',keyboard.topology.inner]]){
+     check(`${scheme} 键盘 Tab 命中 ${name}`,!!ev,ev&&ev.tag);
+     if(!ev)continue;
+     check(`${scheme} 键盘 Tab focus-visible ${name}`,ev.focusVisible===true,ev.focusVisible);
+     check(`${scheme} 键盘 Tab 焦点框 ${name}`,ev.outlineWidth==='2px'&&ev.outlineOffset==='2px',ev.outlineWidth+'/'+ev.outlineOffset);
+     check(`${scheme} 键盘 Tab 焦点无裁切 ${name}`,ev.clipped===null,ev.clipped);
+     check(`${scheme} 键盘 Tab 焦点在视口内 ${name}`,ev.inViewport===true,ev.inViewport);
+   }
+   check(`${scheme} 窄屏进程表焦点触发容器滚动`,keyboard.process.inner&&keyboard.process.inner.scrollLeft>0,keyboard.process.inner&&keyboard.process.inner.scrollLeft);
+   check(`${scheme} 拓扑焦点描边增强`,keyboard.topology.inner&&keyboard.topology.inner.shapeStroke==='2.5px',keyboard.topology.inner&&keyboard.topology.inner.shapeStroke);
+   evidence[scheme].report={text:raw.text,message:raw.messageCheck.contrast,controls:raw.controls,pairs:raw.pairs,curves:raw.curves,widths:raw.widths,busy:busyState,keyboard};
   }
   for(const name of pairs){
    const light=evidence.light.raw.pairs[name],dark=evidence.dark.raw.pairs[name];
@@ -270,6 +470,6 @@ const fixtureSource='('+fixture.toString()+')()';
   }
   console.log(JSON.stringify(Object.fromEntries(Object.entries(evidence).map(([k,v])=>[k,v.report])),null,2));
   if(fail.length){console.error('视觉验收失败：\n- '+fail.join('\n- '));process.exitCode=1;}
-  else console.log('视觉验收通过：双主题 AA、control-border ≥3:1、24px 控件、11px/1.35 状态文本、2px/2px 焦点无裁切、空态/忙碌态/滚动提示、640/1080/1120 断点与页面无横向溢出。');
+  else console.error('视觉验收通过：双主题 AA、control-border ≥3:1、24px 控件、11px/1.35 状态文本、2px/2px 焦点无裁切（含窄屏真实 Tab）、空态/忙碌态、Trace 忙碌生命周期、640/1080/1120 断点与页面无横向溢出。');
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
