@@ -81,13 +81,13 @@
 
 ### Requirement: 子系统语义色相与图表信息整合
 
-1. **按子系统区分曲线色相**：
-   - `cpu` / `sched`：`#38bdf8`（Dark）/ `#0284c7`（Light）
-   - `load`：`#f59e0b`（Dark）/ `#b45309`（Light）
-   - `mem`：`#2dd4bf`（Dark）/ `#0f766e`（Light）
+1. **按子系统区分曲线色相**（以“推荐色板 Token”表为准，不得与本表旧值并存）：
+   - `cpu` / `sched`：`#38bdf8`（Dark）/ `#1766a6`（Light）
+   - `load`：`#f59e0b`（Dark）/ `#92400e`（Light）
+   - `mem`：`#14b8a6`（Dark）/ `#0f766e`（Light）
    - `disk` / `block`：`#a78bfa`（Dark）/ `#6d28d9`（Light）
-   - `net`：`#4ade80`（Dark）/ `#15803d`（Light）
-   - `irq`：`#fb923c`（Dark）/ `#c2410c`（Light）
+   - `net`：`#16a34a`（Dark）/ `#15803d`（Light）
+   - `irq`：`#ea580c`（Dark）/ `#c2410c`（Light）
 2. **子系统概览格**：每格 MUST 在紧凑空间内同时展示子系统名、状态符号、主读数、迷你 Sparkline（约 `48×15px`）及 1–2 项关键次指标（如 `load`、`avail`、`in_flight`）。
 3. **趋势图单元**：标题行 MUST 整合指标名、区间极值（`min–max`）、高对比当前值与无边框操作（`png · ×`）；绘图区附带 `0` / `50%` / `max` 虚线参考线与微透明区域填充（约 `13%`），断链 gap 保持半透明红区且不跨 gap 插值。
 
@@ -105,11 +105,11 @@
 ### Requirement: 统一空态、忙碌态与警告/错误容器
 
 1. `#charts`、`#processes`、`#traceFields` 为空时 MUST 显示 `.state-empty`：最小高度 `96px`、`1px` 虚线边框（`--hairline-strong`）、`--text-dim` 文本；保留拓扑概览的等待卡片与已有图表的 Canvas 等待框，不重复改造。
-2. 连接、历史刷新/回看、Trace 启停进行中 MUST 通过 `data-busy="true"` 表达：容器使用 `opacity:.8` 与 `2px` 顶部 accent 内阴影提示条；行内 span 使用静态 `…` 后缀，不引入持续旋转动画。
+2. 连接、历史刷新/回看、Trace 启停进行中 MUST 通过 `data-busy="true"` 表达：容器使用 `2px` 顶部 accent 内阴影静态提示条，行内 span 使用静态 `…` 后缀，不引入持续旋转动画。忙碌态 MUST NOT 通过降低容器 `opacity` 弱化内容；忙碌容器内仍启用的文字对比度 MUST ≥ 4.5:1、可交互控件边界 MUST ≥ 3:1（按实际祖先透明度与背景合成计算），disabled 豁免不适用于忙碌容器内仍可用的控件。断开连接与重新建链 MUST 立即清除 Trace 等旧忙碌标记；过期请求结束（成功或失败）时 MUST NOT 清除之后发起的请求的忙碌标记。
 3. 警告/错误 MUST 使用 `.state-warn-text`（`▲` + `--warn`）与 `.state-error-text`（`■` + `--err`）或对应容器变体；文字与符号是必要载体，颜色只作辅助。
 
 ### Requirement: 窄屏滚动可发现性
 
 1. 进程表 MUST 保留 `min-width:740px`、拓扑 SVG MUST 保留 `min-width:820px`，横向滚动只发生在容器内，页面级 MUST NOT 出现横向溢出。
-2. 两个滚动容器 MUST 可通过键盘聚焦并具备 `role="region"` 与本地化 `aria-label`；当 `scrollWidth` 超过 `clientWidth` 时，显示带 `↔` 前缀的静态滚动提示，不溢出时隐藏。
+2. 两个滚动容器 MUST 可通过键盘聚焦并具备 `role="region"` 与本地化 `aria-label`；当 `scrollWidth` 超过 `clientWidth` 时，显示带 `↔` 前缀的静态滚动提示，不溢出时隐藏。窄屏（≤ `640px`）下进程表与拓扑滚动容器内的焦点 MUST 以真实键盘 `Tab` 遍历验证 `:focus-visible` 轮廓不被滚动容器裁切，且聚焦后元素完整可见。
 3. `640px` 以下滚动提示字号 MUST 为 `10.5px`、上间距 `6px`；提示文本随中英切换更新。
